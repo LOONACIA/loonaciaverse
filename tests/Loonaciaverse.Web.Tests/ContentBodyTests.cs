@@ -1,11 +1,104 @@
 using Bunit;
 using Loonaciaverse.Web.Components;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 
 namespace Loonaciaverse.Web.Tests;
 
 public class ContentBodyTests
 {
+    private const string HeadingUrl = "/blog/example#%EB%82%98%EB%A7%8C%EC%9D%98-%EC%9A%B0%EC%A3%BC";
+    private const string HeadingHtml = "<h2 id=\"나만의-우주\">나만의 우주</h2>";
+
+    [Fact]
+    public void RevealsDecodedHeadingAfterHighlightingOncePerHtmlUsingCachedModule()
+    {
+        using var context = new BunitContext();
+        var navigation = context.Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo(HeadingUrl);
+        var highlight = context.JSInterop.SetupModule("./js/highlight.js");
+        var toc = context.JSInterop.SetupModule("./js/toc.js");
+        var callOrder = new List<string>();
+        highlight.SetupVoid("highlightAll", _ =>
+        {
+            callOrder.Add("highlightAll");
+            return true;
+        }).SetVoidResult();
+        toc.SetupVoid("revealHeading", _ =>
+        {
+            callOrder.Add("revealHeading");
+            return true;
+        }).SetVoidResult();
+
+        var component = context.Render<ContentBody>(parameters => parameters.Add(p => p.Html, HeadingHtml));
+
+        highlight.VerifyInvoke("highlightAll", 1);
+        var reveal = Assert.Single(toc.VerifyInvoke("revealHeading", 1));
+        Assert.Equal("나만의-우주", Assert.Single(reveal.Arguments));
+        Assert.Equal(new[] { "highlightAll", "revealHeading" }, callOrder);
+
+        component.Render(parameters => parameters.Add(p => p.Html, HeadingHtml));
+        toc.VerifyInvoke("revealHeading", 1);
+
+        navigation.NavigateTo("/blog/example#updated");
+        component.Render(parameters => parameters.Add(p => p.Html, "<h2 id=\"updated\">Updated</h2>"));
+
+        var calls = toc.VerifyInvoke("revealHeading", 2);
+        Assert.Equal("updated", Assert.Single(calls.Last().Arguments));
+        Assert.Single(context.JSInterop.VerifyInvoke("import", 2),
+            call => Equals(call.Arguments[0], "./js/toc.js"));
+    }
+
+    [Theory]
+    [InlineData("/blog/example")]
+    [InlineData("/blog/example#")]
+    public void EmptyFragmentDoesNotImportTocModule(string url)
+    {
+        using var context = new BunitContext();
+        context.Services.GetRequiredService<NavigationManager>().NavigateTo(url);
+        var highlight = context.JSInterop.SetupModule("./js/highlight.js");
+        highlight.SetupVoid("highlightAll", _ => true).SetVoidResult();
+        var toc = context.JSInterop.SetupModule("./js/toc.js");
+
+        context.Render<ContentBody>(parameters => parameters.Add(p => p.Html, HeadingHtml));
+
+        var import = Assert.Single(context.JSInterop.VerifyInvoke("import", 1));
+        Assert.Equal("./js/highlight.js", Assert.Single(import.Arguments));
+        Assert.Empty(toc.Invocations);
+    }
+
+    [Theory]
+    [InlineData("./js/highlight.js")]
+    [InlineData("./js/toc.js")]
+    public async Task ImportFailureLeavesContentReadableAndAllowsOtherModuleToRun(string failingModule)
+    {
+        using var context = new BunitContext();
+        context.Services.GetRequiredService<NavigationManager>().NavigateTo(HeadingUrl);
+        var highlight = context.JSInterop.SetupModule("./js/highlight.js");
+        highlight.SetupVoid("highlightAll", _ => true).SetVoidResult();
+        var toc = context.JSInterop.SetupModule("./js/toc.js");
+        toc.SetupVoid("revealHeading", _ => true).SetVoidResult();
+        context.JSInterop.TryGetInvokeHandler<IJSObjectReference>("import", failingModule)!
+            .SetException(new JSException("Module unavailable"));
+
+        var component = context.Render<ContentBody>(parameters => parameters.Add(p => p.Html, HeadingHtml));
+
+        component.MarkupMatches($"<div class=\"prose\">{HeadingHtml}</div>");
+        if (failingModule == "./js/highlight.js")
+        {
+            toc.VerifyInvoke("revealHeading", 1);
+        }
+        else
+        {
+            highlight.VerifyInvoke("highlightAll", 1);
+            Assert.Empty(toc.Invocations);
+        }
+        await context.DisposeComponentsAsync();
+        context.JSInterop.VerifyInvoke("import", 2);
+        Assert.False(context.Renderer.UnhandledException.IsCompleted);
+    }
+
     [Fact]
     public void FirstRenderHighlightsOnlyTheBodyElement()
     {

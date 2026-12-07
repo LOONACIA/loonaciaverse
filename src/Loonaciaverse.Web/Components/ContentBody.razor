@@ -1,5 +1,6 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
+@inject NavigationManager Navigation
 
 <div class="prose" @ref="body">@((MarkupString)Html)</div>
 
@@ -8,38 +9,78 @@
     public string Html { get; set; } = string.Empty;
 
     private ElementReference body;
-    private Task<IJSObjectReference>? moduleTask;
+    private Task<IJSObjectReference>? highlightModuleTask;
+    private Task<IJSObjectReference>? tocModuleTask;
     private string? highlightedHtml;
+    private string? checkedFragmentHtml;
     private bool disposed;
-    private readonly SemaphoreSlim highlightLock = new(1, 1);
+    private readonly SemaphoreSlim renderLock = new(1, 1);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        await highlightLock.WaitAsync();
+        await renderLock.WaitAsync();
         try
         {
-            if (disposed || Html == highlightedHtml)
-            {
-                return;
-            }
-
-            var module = await (moduleTask ??= JS.InvokeAsync<IJSObjectReference>("import", "./js/highlight.js").AsTask());
             if (disposed)
             {
                 return;
             }
 
             var html = Html;
-            await module.InvokeVoidAsync("highlightAll", body);
-            highlightedHtml = html;
+            await HighlightAsync(html);
+            if (!disposed && Html == html && checkedFragmentHtml != html)
+            {
+                checkedFragmentHtml = html;
+                await RevealFragmentAsync(html);
+            }
+        }
+        finally
+        {
+            renderLock.Release();
+        }
+    }
+
+    private async Task HighlightAsync(string html)
+    {
+        if (highlightedHtml == html)
+        {
+            return;
+        }
+
+        try
+        {
+            var module = await (highlightModuleTask ??= JS.InvokeAsync<IJSObjectReference>("import", "./js/highlight.js").AsTask());
+            if (!disposed && Html == html)
+            {
+                await module.InvokeVoidAsync("highlightAll", body);
+                highlightedHtml = html;
+            }
         }
         catch (JSException)
         {
             // Syntax highlighting is optional; the rendered content remains readable.
         }
-        finally
+    }
+
+    private async Task RevealFragmentAsync(string html)
+    {
+        var fragment = new Uri(Navigation.Uri).Fragment;
+        if (fragment.Length <= 1)
         {
-            highlightLock.Release();
+            return;
+        }
+
+        try
+        {
+            var module = await (tocModuleTask ??= JS.InvokeAsync<IJSObjectReference>("import", "./js/toc.js").AsTask());
+            if (!disposed && Html == html)
+            {
+                await module.InvokeVoidAsync("revealHeading", Uri.UnescapeDataString(fragment[1..]));
+            }
+        }
+        catch (JSException)
+        {
+            // The rendered content remains readable if scrolling fails.
         }
     }
 
@@ -51,7 +92,20 @@
         }
 
         disposed = true;
-        await highlightLock.WaitAsync();
+        await renderLock.WaitAsync();
+        try
+        {
+            await DisposeModuleAsync(highlightModuleTask);
+            await DisposeModuleAsync(tocModuleTask);
+        }
+        finally
+        {
+            renderLock.Release();
+        }
+    }
+
+    private static async Task DisposeModuleAsync(Task<IJSObjectReference>? moduleTask)
+    {
         try
         {
             if (moduleTask is not null)
@@ -63,10 +117,6 @@
         catch (JSException)
         {
             // A failed import or disconnected runtime needs no further cleanup.
-        }
-        finally
-        {
-            highlightLock.Release();
         }
     }
 }

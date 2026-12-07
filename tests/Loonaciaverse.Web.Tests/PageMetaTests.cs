@@ -129,6 +129,7 @@ public class PageMetaTests
     {
         using var context = new BunitContext();
         ConfigureContent(context);
+        context.JSInterop.SetupModule("./js/toc.js").SetupVoid("revealHeading", "intro").SetVoidResult();
         context.Services.GetRequiredService<NavigationManager>().NavigateTo(path + "?source=test#intro");
         var head = RenderHead(context);
 
