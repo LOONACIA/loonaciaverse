@@ -1,0 +1,211 @@
+id: reader-and-deploy-polish
+goal: >
+  블로그 읽기 경험과 배포 설정을 다듬는다. 완료 상태는 다음과 같다.
+  (1) ContentBuilder가 글·프로젝트·About 본문의 이미지와 미디어 임베드(YouTube·Vimeo iframe)에 `loading="lazy"`를 붙이고,
+  글·프로젝트 폴더의 로컬 PNG·JPEG·GIF·WebP 이미지에는 파일 헤더에서 읽은 `width`·`height`를 넣는다. 크기를 읽지 못해도 빌드는 실패하지 않는다.
+  (2) 목차 항목을 누르면 제목으로 스크롤하면서 주소창 해시를 그 제목 id로 바꾸고(history replace, `history.state` 보존),
+  `#{제목 id}`가 붙은 주소로 들어오면 본문이 그려진 뒤 그 제목 위치로 애니메이션 없이 이동한다(글, 프로젝트, About 공통).
+  (3) `staticwebapp.config.json`에 보안 헤더(`globalHeaders`: nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy)와
+  지문이 붙은 `/_framework/*`의 장기 immutable 캐시를 추가한다. CSP와 HSTS는 범위 밖이다.
+  (4) CI의 deploy job이 job 수준 `concurrency`로 한 번에 하나만 실행된다.
+  docs/PRD.md, docs/UX.md, docs/ARCHITECTURE.md는 이 동작을 기준으로 이미 고쳐져 있다. 모든 동작은 xUnit, bUnit, Vitest로 검증한다.
+  실행 전제 조건(0단계, 하네스 스텝 아님): 로컬에 global.json이 요구하는 .NET 10 SDK(10.0.x)가 설치돼 있어 `dotnet --list-sdks`에 나와야 한다.
+approved: true
+max_attempts: 3
+ac_timeout_sec: 900
+steps:
+  - id: s1-content-image-loading
+    title: lazy-load body images and embeds and size local images at build time
+    type: feat
+    scope: builder
+    description: |
+      먼저 읽을 파일: docs/ARCHITECTURE.md ("데이터 흐름"의 **빌드** 절, 특히 `MediaEmbeds`와 `ContentImages.Annotate` 항목), docs/UX.md ("6. 상세 페이지 공통"의 본문),
+      tools/Loonaciaverse.ContentBuilder/ContentAssets.cs, MediaEmbeds.cs, PostBuilder.cs, ProjectBuilder.cs, AboutBuilder.cs,
+      tests/Loonaciaverse.ContentBuilder.Tests/MediaEmbedTests.cs, PostAssetsAndTocTests.cs, ContentTestData.cs, TemporaryDirectory.cs.
+
+      docs/는 이 스텝의 동작을 기준으로 이미 고쳐져 있다. docs/를 고치지 마라.
+
+      1. `tools/Loonaciaverse.ContentBuilder/ContentAssets.cs`에 경로 해석을 분리한다.
+         - `public static bool TryResolveFile(string sourceDir, string url, [NotNullWhen(true)] out string? fullPath)`:
+           지금 `FileExists`가 하는 해석(쿼리·fragment 제거, `Uri.UnescapeDataString`, `sourceDir` 밖으로 나가는 경로 거부, 파일 존재 확인)을 그대로 옮긴다.
+         - `FileExists`는 `TryResolveFile`을 호출하도록 바꾸고 동작은 바꾸지 마라. 이유: 커버·썸네일 검증이 이 함수를 쓴다.
+      2. `tools/Loonaciaverse.ContentBuilder/ImageSize.cs`(새 파일): `public static class ImageSize`,
+         `public static bool TryRead(string path, out int width, out int height)`. 외부 라이브러리 없이 파일 헤더만 읽는다.
+         - PNG: 8바이트 시그니처와 `IHDR` 청크. 너비·높이는 오프셋 16·20의 big-endian uint32.
+         - GIF: `GIF87a` 또는 `GIF89a`. 너비·높이는 오프셋 6·8의 little-endian uint16.
+         - JPEG: `FF D8`로 시작한다. 마커를 순회해 첫 SOF 마커(`C0`–`CF` 중 `C4`, `C8`, `CC` 제외)에서 마커 시작 기준 +5의 높이, +7의 너비(big-endian uint16)를 읽는다.
+           `FF` 채움 바이트와 길이 필드가 없는 마커(`D0`–`D7`, `01`)를 건너뛰고, SOF 전에 `D9`(EOI)나 `DA`(SOS)를 만나면 실패다.
+         - WebP: `RIFF`, 4바이트 크기, `WEBP` 뒤 첫 청크 FourCC(오프셋 12)로 나눈다.
+           `VP8 `: 오프셋 26·28의 little-endian uint16 & 0x3FFF.
+           `VP8L`: 오프셋 20의 시그니처 `0x2F` 뒤 4바이트에서 14비트 (너비-1), 14비트 (높이-1).
+           `VP8X`: 오프셋 24·27의 24비트 little-endian 값 + 1.
+         - 필요한 만큼만 읽는다(`FileStream`, 파일 전체를 읽지 마라). 이유: 빌드할 때마다 모든 본문 이미지를 연다.
+         - 알 수 없는 형식(SVG 포함), 잘린 파일, 0 이하 크기, `IOException`·`UnauthorizedAccessException`은 `false`다. 예외를 밖으로 내지 마라.
+           이유: 크기는 선택 속성이며, 이미지 때문에 빌드가 실패하면 안 된다.
+         - ImageSharp 같은 NuGet 패키지를 추가하지 마라. 이유: 외부 의존성은 대안을 검토한 뒤에만 추가한다(ADR 원칙). 헤더 파싱으로 충분하다.
+      3. `tools/Loonaciaverse.ContentBuilder/ContentImages.cs`(새 파일): `public static class ContentImages`,
+         `public static void Annotate(MarkdownDocument document, string? assetSourceDir)`.
+         `document.Descendants<LinkInline>()` 중 `IsImage`인 링크마다:
+         - `GetAttributes()`에 `loading="lazy"`를 `AddPropertyIfNotExist`로 넣는다(작성자가 속성 구문으로 정한 값은 유지).
+         - `assetSourceDir`가 null이 아니고, URL이 `ContentAssets.IsRelativeUrl`이고, `ContentAssets.TryResolveFile`이 성공하고,
+           작성자가 `width`와 `height`를 하나도 정하지 않았고, `ImageSize.TryRead`가 성공하면 `width`, `height`를 정수 문자열로 넣는다.
+           작성자가 둘 중 하나라도 정했으면 둘 다 넣지 마라. 이유: 한쪽만 실제 크기로 채우면 비율이 깨진다.
+         - Markdown에 직접 쓴 HTML `<img>`와 코드 안의 텍스트는 대상이 아니다(`LinkInline`만 다룬다).
+         Markdig의 MediaLinks 렌더러는 iframe을 쓸 때 `LinkInline`의 HTML 속성을 복사한다. 따라서 YouTube·Vimeo iframe에도 `loading="lazy"`가 붙는 것이 기대 동작이다.
+         테스트로 확인하고, 복사되지 않으면 `MediaEmbeds.cs`에서 iframe에 붙이고 그 방법을 decisions에 적는다.
+      4. 빌더에 연결한다.
+         - `PostBuilder`, `ProjectBuilder`: `Markdown.Parse` 직후, `ContentAssets.RewriteUrls`보다 먼저 `ContentImages.Annotate(markdown, 그 글·프로젝트의 원본 폴더)`를 호출한다.
+           원본 폴더는 각 빌더가 `ContentAssets.CopyFiles`에 넘기는 원본 경로와 같다.
+           `RewriteUrls`보다 먼저 호출하는 이유: 그 뒤에는 URL이 `/content/posts/{slug}/...`로 바뀌어 원본 파일을 찾을 수 없다.
+         - `AboutBuilder`: `Markdown.ToHtml(document.Body, Pipeline)`을 `Markdown.Parse` → `ContentImages.Annotate(markdown, null)` → `markdown.ToHtml(Pipeline)`으로 바꾼다.
+           About은 자산 폴더가 없으므로 크기를 넣지 않고 `loading`만 붙는다. 그 밖의 About 출력은 바뀌면 안 된다.
+         - `app.css`는 고치지 마라. `.prose img { max-width: 100%; height: auto; }`가 이미 비율을 유지한다.
+      5. 테스트 `tests/Loonaciaverse.ContentBuilder.Tests/ContentImagesTests.cs`:
+         - `ImageSize.TryRead`: 테스트 안에서 바이트 배열로 만든 PNG, GIF, JPEG(SOF 앞에 APP0 세그먼트가 있는 것, progressive `C2`), WebP(`VP8 `, `VP8L`, `VP8X`)가
+           정확한 크기를 돌려준다(가로와 세로를 다르게, 256 이상 값을 하나 이상 포함). 빈 파일, 잘린 헤더, 알 수 없는 바이트, SVG 텍스트, 없는 경로는 `false`다.
+         - 빌드(`TemporaryDirectory`, `ContentTestData`, `ContentBuildRunner.Run`)로 글 본문을 검증한다:
+           유효한 로컬 PNG는 `src`가 `/content/posts/{slug}/...`로 바뀌고 `loading="lazy"`, 실제 `width`·`height`를 가진다.
+           외부 URL(`https://example.com/a.png`)과 크기를 읽을 수 없는 로컬 파일(`[1, 2, 3]` 바이트)은 `loading="lazy"`만 가지고 빌드는 성공한다.
+           `![a](b.png){width=320}`은 `width="320"`을 유지하고 `height`가 없다. YouTube 링크의 iframe은 `loading="lazy"`를 가진다.
+         - 프로젝트 본문의 유효한 로컬 이미지도 크기를 가진다. About 본문의 이미지는 `loading="lazy"`만 가진다.
+         - `MediaEmbedTests`, `PostAssetsAndTocTests`의 기존 단언을 바꾸지 마라. 속성이 늘어나도 통과해야 한다.
+         - 테스트를 `content/`의 실제 글이나 이미지에 묶지 마라. 이유: CLAUDE.md 테스트 규칙.
+
+      Web 프로젝트와 `scene/`을 고치지 마라. 이유: 이 스텝은 빌드 산출물만 바꾼다.
+    expected_files:
+      - tools/Loonaciaverse.ContentBuilder/ContentAssets.cs
+      - tools/Loonaciaverse.ContentBuilder/ImageSize.cs
+      - tools/Loonaciaverse.ContentBuilder/ContentImages.cs
+      - tools/Loonaciaverse.ContentBuilder/MediaEmbeds.cs
+      - tools/Loonaciaverse.ContentBuilder/PostBuilder.cs
+      - tools/Loonaciaverse.ContentBuilder/ProjectBuilder.cs
+      - tools/Loonaciaverse.ContentBuilder/AboutBuilder.cs
+      - tests/Loonaciaverse.ContentBuilder.Tests/ContentImagesTests.cs
+    ac:
+      - dotnet build
+      - dotnet test
+    timeout_sec: 2400
+
+  - id: s2-heading-hash
+    title: keep the heading hash in the URL and reveal it on direct entry
+    type: feat
+    scope: web
+    description: |
+      먼저 읽을 파일: docs/ARCHITECTURE.md ("런타임: 상세" 절과 그 아래 항목들, "디렉토리 구조"의 `src/toc.ts`), docs/UX.md ("6."의 본문, "7."의 글 상세 목차),
+      docs/PRD.md ("3. 블로그"), scene/src/toc.ts, scene/src/toc.test.ts, src/Loonaciaverse.Web/Components/TableOfContents.razor, ContentBody.razor,
+      tests/Loonaciaverse.Web.Tests/ContentBodyTests.cs, TableOfContentsTests.cs.
+
+      docs/는 이 스텝의 동작을 기준으로 이미 고쳐져 있다. docs/를 고치지 마라.
+
+      배경:
+      - 본문 제목 id에는 한글이 들어간다(예: `나만의-우주를-시작하며`). Blazor 10의 같은 페이지 해시 이동은 퍼센트 인코딩된 fragment로 `getElementById`를 호출해
+        한글 id를 찾지 못한다. 그래서 목차는 기본 이동을 막고 `./js/toc.js`의 `scrollToHeading`으로 스크롤한다.
+      - 지금 `scrollToHeading`은 URL을 바꾸지 않아서 절 링크를 주소창에서 복사할 수 없다. 해시가 붙은 주소로 들어와도 본문이 비동기로 그려진 뒤 그 제목으로 이동하는 코드가 없다.
+      - Blazor 10(blazor.webassembly.js)도 같은 페이지 해시 이동에서는 history만 바꾸고 .NET에 알리지 않는다. 그래서 `NavigationManager.Uri`에 해시가 없는 상태는 Blazor의 기본 동작과 같다.
+
+      1. `scene/src/toc.ts`:
+         - `scrollToHeading(id: string): void`: 지금처럼 제목을 찾아 `scrollIntoView({ block: "start", behavior })`를 호출한다(reduced-motion이면 `"instant"`, 아니면 `"smooth"`).
+           그다음 `history.replaceState(history.state, "", location.pathname + location.search + "#" + encodeURIComponent(id))`를 호출한다. 제목이 없으면 아무것도 하지 않는다.
+           - `history.state`를 그대로 넘겨라. 이유: Blazor가 그 안에 `userState`와 `_index`를 보관한다.
+           - 상대 URL `"#" + id`를 쓰지 마라. 이유: `<base href="/">` 기준으로 해석돼 경로가 `/`로 바뀐다.
+           - `pushState`를 쓰지 마라. 이유: 목차를 누를 때마다 history가 쌓이면 뒤로가기로 이전 페이지에 돌아가기 어렵다.
+         - `export function revealHeading(id: string): void`(새 함수): 제목이 있으면 `scrollIntoView({ block: "start", behavior: "instant" })`. 없으면 아무것도 하지 않는다.
+           history와 URL을 바꾸지 마라. 이유: 해시는 이미 주소에 있다.
+      2. `scene/src/toc.test.ts`: 기존 첫 테스트는 "URL과 history를 바꾸지 않는다"를 검증한다. 명세가 바뀌었으므로 다음으로 고친다.
+         - 시작 전에 `history.replaceState({ userState: "kept", _index: 3 }, "", "/blog/example?ref=feed")`로 상태를 만들고 `document.head`에 `<base href="/">`를 넣는다.
+         - reduced-motion 두 경우 모두: `scrollIntoView` 인자는 지금과 같다. `replaceState`가 한 번, `(그 state 객체, "", "/blog/example?ref=feed#" + encodeURIComponent(id))`로 호출된다.
+           `pushState`는 호출되지 않는다. 호출 뒤 `location.pathname`은 `/blog/example`, `location.hash`는 `"#" + encodeURIComponent(id)`, `history.state`는 같은 값이다.
+         - 없는 id: `matchMedia`, `replaceState`, `pushState` 모두 호출되지 않는다.
+         - `revealHeading`: 있는 제목은 `{ block: "start", behavior: "instant" }`로 한 번 스크롤하고 `replaceState`·`pushState`를 호출하지 않는다. 없는 id는 예외 없이 무시한다.
+         - `afterEach`에서 `document.head`·`document.body`와 URL(`history.replaceState(null, "", "/")`)을 원래대로 돌린다.
+      3. `src/Loonaciaverse.Web/Components/ContentBody.razor`:
+         - `@inject NavigationManager Navigation`.
+         - `OnAfterRenderAsync`의 기존 lock 안에서, 하이라이트 처리 뒤에 해시 이동을 처리한다.
+           이번 `Html`에 대해 아직 이동하지 않았고 `new Uri(Navigation.Uri).Fragment`가 `#` 뒤에 내용을 가지면,
+           `Uri.UnescapeDataString(fragment[1..])`로 디코딩한 id로 `./js/toc.js` 모듈의 `revealHeading`을 한 번 호출한다.
+           하이라이트 뒤에 호출하는 이유: 하이라이트가 끝난 뒤의 레이아웃에서 위치를 잡는다.
+         - 이동 여부는 `Html` 값으로 기록한다(하이라이트의 `highlightedHtml`과 별도 필드). 같은 `Html` 재렌더에서는 다시 호출하지 않고, `Html`이 바뀌면 그때의 fragment로 다시 판단한다.
+         - `toc.js` 모듈은 처음 필요할 때만 import하고 Task로 캐시한다(하이라이트 모듈과 별도 필드). fragment가 없으면 import하지 마라.
+           이유: 기존 테스트가 import 횟수를 1로 검증하고, 해시 없는 방문에 요청을 늘리지 않는다.
+         - 하이라이트와 해시 이동은 각각 `JSException`을 잡는다. 하이라이트 import가 실패해도 해시 이동은 시도한다. 이동 실패도 본문을 그대로 둔다.
+         - `DisposeAsync`에서 두 모듈을 모두 해제한다(기존 lock·disposed 패턴 유지).
+         - `Navigation.LocationChanged`를 구독하지 마라. 이유: 목차 클릭은 Blazor에 알리지 않고 history만 바꾸며, 해시 이동은 본문이 처음 그려질 때만 필요하다.
+      4. `TableOfContents.razor`는 고치지 마라. 이미 원래 id로 `scrollToHeading`을 호출한다.
+      5. `tests/Loonaciaverse.Web.Tests/ContentBodyTests.cs`에 테스트를 추가한다(`context.Services.GetRequiredService<NavigationManager>().NavigateTo(...)`로 URL 설정):
+         - URL이 `/blog/example#%EB%82%98%EB%A7%8C%EC%9D%98-%EC%9A%B0%EC%A3%BC`이면 `highlightAll`이 호출되고, `./js/toc.js`의 `revealHeading`이 `나만의-우주`로 한 번 호출된다.
+         - fragment가 없거나 `#`만 있으면 `toc.js`를 import하지 않고 `revealHeading`도 호출하지 않는다.
+         - 같은 `Html`로 다시 렌더링하면 `revealHeading`은 여전히 한 번이다. 다른 `Html`로 다시 렌더링하면 두 번이 되고, `toc.js` import는 한 번이다.
+         - `highlight.js` import가 `JSException`으로 실패해도 `revealHeading`은 호출된다. `toc.js` import가 실패해도 예외 없이 본문이 남는다.
+         - 기존 ContentBody, BlogPost, ProjectDetail, About, TableOfContents 테스트의 단언을 바꾸지 마라. 이 테스트들은 해시 없는 URL이라 그대로 통과해야 한다.
+    expected_files:
+      - scene/src/toc.ts
+      - scene/src/toc.test.ts
+      - src/Loonaciaverse.Web/Components/ContentBody.razor
+      - tests/Loonaciaverse.Web.Tests/ContentBodyTests.cs
+    ac:
+      - npm test --prefix scene
+      - npm run build --prefix scene
+      - dotnet build
+      - dotnet test
+    timeout_sec: 2400
+
+  - id: s3-swa-headers-cache
+    title: add security headers and immutable caching for framework files
+    type: feat
+    scope: web
+    description: |
+      먼저 읽을 파일: docs/ARCHITECTURE.md ("횡단 관심사"의 캐시, 보안 헤더, SPA 라우팅), src/Loonaciaverse.Web/wwwroot/staticwebapp.config.json,
+      tests/Loonaciaverse.Web.Tests/StaticWebAppConfigTests.cs.
+
+      docs/는 이 스텝의 동작을 기준으로 이미 고쳐져 있다. docs/를 고치지 마라.
+
+      1. `src/Loonaciaverse.Web/wwwroot/staticwebapp.config.json`:
+         - 최상위 `globalHeaders`를 추가한다. 값은 정확히 다음과 같다.
+           - `X-Content-Type-Options`: `nosniff`
+           - `X-Frame-Options`: `DENY`
+           - `Referrer-Policy`: `strict-origin-when-cross-origin`. `no-referrer`나 `same-origin`을 쓰지 마라. 이유: YouTube 임베드는 referrer가 없으면 재생되지 않는다.
+           - `Permissions-Policy`: `camera=(), microphone=(), geolocation=(), payment=(), usb=()`.
+             `autoplay`, `fullscreen`, `encrypted-media`, `picture-in-picture`, `clipboard-write`를 넣지 마라. 이유: YouTube·Vimeo 임베드 플레이어가 쓴다.
+         - `routes`에 `{ "route": "/_framework/*", "headers": { "Cache-Control": "public, max-age=31536000, immutable" } }`를 기존 `/content/*` 항목 뒤에 추가한다.
+           이유: .NET 10 publish는 `_framework/`의 모든 파일 이름에 지문을 붙이고(예: `dotnet.zpy7if1o6a.js`, `System.Linq.nwdcjmhwnp.wasm`), `index.html`의 importmap과 preload가 그 이름을 가리킨다.
+         - 다른 경로(`/js/*`, `/css/*`, `/fonts/*`, `/index.html`, `Loonaciaverse.Web.styles.css`)에 장기 캐시를 걸지 마라. 이유: publish 결과에서 지문이 붙지 않아 배포 후에도 옛 파일이 남는다.
+         - `Content-Security-Policy`와 `Strict-Transport-Security`를 추가하지 마라. 이유: CSP는 `'wasm-unsafe-eval'`과 빌드마다 바뀌는 인라인 importmap 해시 관리를 함께 정해야 해서 따로 다루고,
+           HSTS는 `.dev` 최상위 도메인이 이미 브라우저 HSTS preload 목록에 있다.
+         - `navigationFallback`과 기존 `/content/*` 항목은 바꾸지 마라.
+      2. `tests/Loonaciaverse.Web.Tests/StaticWebAppConfigTests.cs`에 테스트를 추가한다(기존 `ReadConfig` 사용, 헤더 이름은 대소문자 무시로 찾는다):
+         - `globalHeaders`의 네 헤더가 위 값과 정확히 같다.
+         - `Permissions-Policy`에 `autoplay`, `fullscreen`, `encrypted-media`, `picture-in-picture`, `clipboard-write`가 들어 있지 않다.
+         - `/_framework/*` 항목의 `Cache-Control`이 `public, max-age=31536000, immutable`이다.
+         - `immutable`이 들어간 `Cache-Control`은 `/_framework/*` 항목에만 있다. `globalHeaders`에는 `Cache-Control`이 없다.
+         - 기존 테스트 세 개의 단언을 바꾸지 마라.
+    expected_files:
+      - src/Loonaciaverse.Web/wwwroot/staticwebapp.config.json
+      - tests/Loonaciaverse.Web.Tests/StaticWebAppConfigTests.cs
+    ac:
+      - dotnet build
+      - dotnet test
+    timeout_sec: 1800
+
+  - id: s4-deploy-concurrency
+    title: run one deployment at a time
+    type: ci
+    description: |
+      먼저 읽을 파일: docs/ARCHITECTURE.md ("CI/CD" 절), .github/workflows/ci.yml.
+
+      docs/는 이 스텝의 동작을 기준으로 이미 고쳐져 있다. docs/를 고치지 마라.
+
+      `.github/workflows/ci.yml`의 `deploy` job에, `if:` 줄 다음과 `steps:` 앞에 job 수준 설정을 추가한다.
+      ```yaml
+          concurrency:
+            group: deploy
+            cancel-in-progress: false
+      ```
+      - `cancel-in-progress: false`인 이유: 진행 중인 SWA 업로드를 중간에 끊지 않는다. 대기 중인 배포는 GitHub가 가장 최근 것만 남긴다.
+      - 워크플로 최상위 `concurrency`를 추가하지 마라. 이유: PR과 main의 `test` job까지 직렬화되거나 취소된다.
+      - `test` job, 트리거, 단계, 액션 버전은 바꾸지 마라.
+      워크플로는 로컬에서 실행할 수 없으므로 인수 조건은 기존 빌드다. 들여쓰기가 기존 job 키(`runs-on`, `needs`, `if`)와 같은지 확인한다.
+    expected_files:
+      - .github/workflows/ci.yml
+    ac:
+      - dotnet build
+    timeout_sec: 1200
