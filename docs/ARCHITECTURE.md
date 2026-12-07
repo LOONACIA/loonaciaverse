@@ -49,7 +49,7 @@ loonaciaverse/
 │  │  ├─ quality.ts                 # 품질 단계 선택
 │  │  └─ *.test.ts                  # Vitest 테스트
 │  ├─ src/highlight.ts               # highlight.js 래퍼 (필요한 언어만 등록)
-│  ├─ src/toc.ts                     # 목차 클릭 스크롤
+│  ├─ src/toc.ts                     # 제목 이동: 목차 클릭 스크롤·URL 해시 갱신, 해시로 들어올 때 제목 위치로 이동
 │  └─ sandbox/                       # index.html, main.ts: Blazor 없이 씬을 확인하는 Vite 페이지
 ├─ content/
 │  ├─ site.yml                       # 사이트 제목, baseUrl, 작성자
@@ -130,6 +130,7 @@ dotnet build src/Loonaciaverse.Web
 - 정적 웹 자산 수집 전에 생성 파일의 `Content` 항목을 갱신해 첫 빌드와 publish에도 포함한다. 변환 실패는 빌드를 실패시키며 오류는 빌드 출력에 표시된다.
 - Web csproj에 `content/**`와 `scene/src/**`를 `Watch` 항목으로 추가해 `dotnet watch`가 변경을 감지하게 한다.
 - 글·프로젝트·About 본문에 `![제목](https://www.youtube.com/watch?v=ID)` 또는 `![제목](https://youtu.be/ID)`를 쓰면 ContentBuilder의 `MediaEmbeds`가 `https://www.youtube-nocookie.com/embed/ID`를 가리키는 iframe(`class="youtube"`)으로 변환한다. 각 빌더는 `UseNoCookieMediaLinks()`를 `UseAdvancedExtensions()`보다 먼저 등록하며, `app.css`의 `.prose iframe.youtube`이 너비 100%, `aspect-ratio: 16 / 9`로 반응형 표시를 맞춘다.
+- 각 빌더는 Markdown을 파싱한 뒤 `ContentImages.Annotate`로 본문 이미지(`![]()`)에 `loading="lazy"`를 붙인다. `MediaEmbeds`가 iframe으로 바꾸는 YouTube·Vimeo 링크도 같은 속성을 받는다. 글·프로젝트 폴더의 로컬 이미지(PNG, JPEG, GIF, WebP)에는 파일 헤더에서 읽은 픽셀 크기를 `width`·`height`로 넣어 로드 전에 자리를 잡고, `app.css`의 `.prose img`(`max-width: 100%; height: auto`)가 비율을 유지한다. 작성자가 속성 구문(`{width=...}`)으로 `width`나 `height`를 정했거나, 외부 이미지이거나, 크기를 읽지 못하면 크기 속성을 넣지 않으며 빌드도 실패시키지 않는다. 커버와 썸네일은 Blazor가 그리므로 대상이 아니다.
 
 **런타임: 홈**
 ```
@@ -154,7 +155,15 @@ index.html(부팅 화면) → Blazor 부팅 → Home 페이지
 ```
 라우트 → 페이지 → IContentService(HttpContentService가 wwwroot/content/*.json을 fetch)
  → MarkupString으로 본문 HTML 렌더 → OnAfterRenderAsync에서 highlight.js 적용
+ → URL에 해시가 있으면 toc.js의 revealHeading으로 그 제목 위치로 이동(본문 HTML마다 한 번)
 ```
+- 본문 제목 id에는 한글이 들어간다. Blazor 10의 같은 페이지 해시 이동은 퍼센트 인코딩된 fragment로 `getElementById`를 호출해 한글 id를 찾지 못하므로, 제목 이동은 `scene/src/toc.ts`가 맡는다.
+- 목차 클릭: `TableOfContents`가 기본 이동을 막고 `scrollToHeading(id)`를 부른다. 이 함수는 제목으로 스크롤한 뒤 `history.replaceState(history.state, "", 현재 path + search + "#" + 인코딩된 id)`로 주소창 해시를 바꾼다.
+  - `history.state`를 그대로 넘긴다. Blazor가 그 안에 `userState`와 `_index`를 보관하기 때문이다.
+  - 상대 URL `#id`를 쓰지 않는다. `<base href="/">` 기준으로 해석돼 경로가 `/`로 바뀌기 때문이다.
+  - push가 아니라 replace다. 목차를 누를 때마다 history가 쌓이면 뒤로가기로 이전 페이지에 돌아가기 어렵다.
+  - `NavigationManager.Uri`에는 해시가 반영되지 않는다. Blazor 10도 같은 페이지 해시 이동에서는 history만 바꾸고 .NET에 알리지 않으므로 기본 동작과 같다.
+- 해시로 들어올 때: `ContentBody`가 새 본문 HTML을 렌더하고 하이라이트한 뒤, `NavigationManager.Uri`의 fragment를 디코딩해 `revealHeading(id)`를 부른다. 애니메이션 없이 이동하며 history는 바꾸지 않는다. fragment가 없으면 `toc.js`를 import하지 않는다.
 
 ## 씬 모듈 계약 (`scene/src/scene/scene.ts`)
 ```ts
@@ -188,7 +197,16 @@ export function dispose(): void;
   - `OpenGraphTests`는 `site.yml`에서 빌드한 `universe.json`의 `SiteInfo`와 OG 값의 일치, URL의 절대 HTTPS 형식, 로컬 PNG의 존재·크기, 고정 메타 값과 태그 중복 여부를 검사한다. 일반 description과 canonical은 `index.html`에 넣지 않고 런타임 페이지 메타데이터에 맡기는지도 검사한다.
   - `index.html`에 RSS 자동 탐지 링크(`<link rel="alternate" type="application/rss+xml" href="/feed.xml">`)를 하나 둔다. `title`은 넣지 않는다. 피드 리더는 피드의 채널 제목을 쓰며, `site.yml`과 맞춰야 할 값을 늘리지 않기 위해서다.
   - `feed.xml`은 RSS 2.0이다. 채널에 Atom `self` 링크(`{baseUrl}/feed.xml`)와 `lastBuildDate`를 둔다. `lastBuildDate`는 공개 글의 `updated`(없으면 `date`) 중 가장 늦은 날짜이며, 공개 글이 없으면 생략한다. 빌드 시각을 쓰지 않으므로 콘텐츠가 같으면 결과도 같다.
-- **캐시**: `staticwebapp.config.json`에서 `/content/*`에 `Cache-Control: no-cache`를 건다(ETag로 재검증). 배포 직후 옛 콘텐츠가 보이지 않게 하기 위해서다.
+- **캐시**:
+  - `staticwebapp.config.json`에서 `/content/*`에 `Cache-Control: no-cache`를 건다(ETag로 재검증). 배포 직후 옛 콘텐츠가 보이지 않게 하기 위해서다.
+  - `/_framework/*`에는 `Cache-Control: public, max-age=31536000, immutable`을 건다. .NET 10 publish는 이 폴더의 모든 파일 이름에 지문을 붙이고(`dotnet.{hash}.js`, `{어셈블리}.{hash}.wasm` 등) `index.html`의 importmap과 preload가 지문 붙은 이름을 가리키므로, 내용이 바뀌면 URL도 바뀐다. 이 폴더에 지문 없는 파일이 생기면 이 규칙을 고친다.
+  - `index.html`, `js/`, `css/`, `fonts/`, `Loonaciaverse.Web.styles.css`는 publish 결과에 지문이 없으므로 장기 캐시를 걸지 않는다.
+- **보안 헤더**: `staticwebapp.config.json`의 `globalHeaders`로 모든 응답에 다음 헤더를 붙인다.
+  - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`
+  - `Referrer-Policy: strict-origin-when-cross-origin`. `no-referrer`나 `same-origin`을 쓰지 않는다. YouTube 임베드는 referrer가 없으면 재생되지 않기 때문이다.
+  - `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()`. 임베드 플레이어가 쓰는 `autoplay`, `fullscreen`, `encrypted-media`, `picture-in-picture`, `clipboard-write`는 막지 않는다.
+  - CSP는 아직 두지 않는다. Blazor WASM에 필요한 `'wasm-unsafe-eval'`과, 빌드마다 바뀌는 인라인 importmap의 해시 관리를 함께 정해야 해서 따로 다룬다.
+  - HSTS는 두지 않는다. `.dev` 최상위 도메인 전체가 브라우저의 HSTS preload 목록에 있다.
 - **SPA 라우팅**: `staticwebapp.config.json`의 `navigationFallback.rewrite`를 `/index.html`로 한다. `exclude`는 `/_framework/*`, `/content/*`, `/js/*`, `/css/*`, `/fonts/*`, `*.{css,js,json,wasm,xml,txt,png,jpg,jpeg,gif,svg,webp,ico,woff2}`로 설정해, 해당 정적 파일 경로에 없는 파일은 진짜 404가 나게 한다.
 - **크기**: Web csproj에 `InvariantGlobalization=true`를 켠다. 날짜는 `yyyy-MM-dd` 형식 문자열로 직접 포맷한다. 한국어 표시에는 영향이 없다.
 - **폰트**: woff2로 `wwwroot/fonts/`에 자체 호스팅한다(Michroma, Rajdhani, Pretendard dynamic subset). 외부 폰트 CDN에 의존하지 않는다.
@@ -197,17 +215,18 @@ export function dispose(): void;
 ## 테스트
 | 대상 | 도구 | 명령 |
 |---|---|---|
-| ContentBuilder (front matter 파싱, 검증 실패, 인덱스·RSS·sitemap·TOC 생성, 초안 제외, YouTube 임베드, 시리즈 검증·편 순서·산출물) | xUnit | `dotnet test` |
-| Web 컴포넌트·SceneInterop (URL↔포커스, history·닫기, 키보드 순환·DOM 포커스, TRAVEL·실패 시 이동, fallback·수명주기, HUD 스탯·잠금, 상단 바, 목록·상세 렌더, 시리즈 박스·이전/다음·시리즈 페이지, 404), OG 일치·이미지, RSS 자동 탐지 링크 및 SWA 설정 검사 | xUnit + bUnit + 가짜 `IContentService`·JS interop | `dotnet test` |
+| ContentBuilder (front matter 파싱, 검증 실패, 인덱스·RSS·sitemap·TOC 생성, 초안 제외, YouTube 임베드, 이미지 지연 로딩·크기, 시리즈 검증·편 순서·산출물) | xUnit | `dotnet test` |
+| Web 컴포넌트·SceneInterop (URL↔포커스, history·닫기, 키보드 순환·DOM 포커스, TRAVEL·실패 시 이동, fallback·수명주기, HUD 스탯·잠금, 상단 바, 목록·상세 렌더, 본문 해시 이동, 시리즈 박스·이전/다음·시리즈 페이지, 404), OG 일치·이미지, RSS 자동 탐지 링크 및 SWA 설정(대체 경로·캐시·보안 헤더) 검사 | xUnit + bUnit + 가짜 `IContentService`·JS interop | `dotnet test` |
 | 전송량 예산 검사 (집계·제외 대상, `.br` 우선, Pretendard 청크 선택, 필수 자산, 한도 경계, 종료 코드) | xUnit | `dotnet test` |
 | 씬 순수 로직 (공전 위치·시간·정지 조건, 카메라 구도·보간·트윈, 워프 타임라인, 품질 단계, 이름표 상태·링 페이드·궤도선 펼침, 유성 주기) | Vitest | `npm test --prefix scene` |
 | 씬 구성·계약 (천체·별·셰이더 uniforms, 이름표·링, 클릭·호버·강조, 워프 타이머·입력 차단, resize·블룸·dispose) | Vitest + happy-dom, 렌더러·composer 모의 객체 | `npm test --prefix scene` |
+| 상세 페이지 JS (`highlight.ts`의 하이라이트 대상, `toc.ts`의 제목 스크롤·해시 갱신·해시 진입 이동) | Vitest + happy-dom | `npm test --prefix scene` |
 | 3D 렌더링 결과, 셰이더 표현, 연출 | 수동 확인(sandbox, 실제 사이트) | `npm run dev --prefix scene` |
 
 ## CI/CD (`.github/workflows/`)
 - `.github/workflows/ci.yml`은 main 대상 PR과 main 푸시에서 실행한다. 두 job 모두 `ubuntu-latest`에서 .NET 10과 Node.js 22를 준비하고 `npm ci --prefix scene`으로 의존성을 설치한다.
 - **`test` job (PR·main 푸시)**: `dotnet test`, `npm test --prefix scene`을 실행한다. PR에서는 이 job만 실행한다.
-- **`deploy` job (main 푸시)**: `needs: test`로 테스트 통과를 기다리고 `if: github.event_name == 'push'`로 배포를 제한한다.
+- **`deploy` job (main 푸시)**: `needs: test`로 테스트 통과를 기다리고 `if: github.event_name == 'push'`로 배포를 제한한다. job 수준의 `concurrency: { group: deploy, cancel-in-progress: false }`로 배포를 한 번에 하나만 실행한다. 짧은 간격으로 푸시해도 이전 커밋이 나중에 배포되지 않는다. 진행 중인 배포는 취소하지 않고, 대기 중인 배포는 가장 최근 것만 남는다.
   1. `dotnet publish src/Loonaciaverse.Web -c Release -o artifacts/publish`로 게시한다.
   2. `dotnet run --project tools/Loonaciaverse.BudgetCheck -- artifacts/publish/wwwroot`로 전송량 예산(PRD 제약)을 검사한다. 실패하면 배포하지 않는다.
   3. `Azure/static-web-apps-deploy@v1`로 배포한다(`action: upload`, `skip_app_build: true`, `app_location: artifacts/publish/wwwroot`). 배포 토큰은 저장소 secret `AZURE_STATIC_WEB_APPS_API_TOKEN`에서 읽는다.
