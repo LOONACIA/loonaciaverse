@@ -7,6 +7,7 @@ role: 기획 및 개발
 stack: [csharp, blazor, threejs, typescript]
 links:
   github: https://github.com/loonacia/loonaciaverse
+thumbnail: thumbnail.webp
 featured: true
 order: 1
 draft: false
