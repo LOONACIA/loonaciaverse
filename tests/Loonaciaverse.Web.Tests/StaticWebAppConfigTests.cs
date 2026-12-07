@@ -42,6 +42,64 @@ public class StaticWebAppConfigTests
         Assert.Equal("no-cache", header.Value.GetString());
     }
 
+    [Theory]
+    [InlineData("X-Content-Type-Options", "nosniff")]
+    [InlineData("X-Frame-Options", "DENY")]
+    [InlineData("Referrer-Policy", "strict-origin-when-cross-origin")]
+    [InlineData("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")]
+    public void GlobalSecurityHeaderHasExpectedValue(string name, string expectedValue)
+    {
+        using var config = ReadConfig();
+        var headers = config.RootElement.GetProperty("globalHeaders");
+
+        Assert.Equal(expectedValue, ReadHeader(headers, name));
+    }
+
+    [Fact]
+    public void PermissionsPolicyLeavesEmbedFeaturesAvailable()
+    {
+        using var config = ReadConfig();
+        var policy = ReadHeader(config.RootElement.GetProperty("globalHeaders"), "Permissions-Policy");
+
+        foreach (var feature in new[] { "autoplay", "fullscreen", "encrypted-media", "picture-in-picture", "clipboard-write" })
+        {
+            Assert.DoesNotContain(feature, policy, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public void FrameworkRouteHasImmutableCacheControl()
+    {
+        using var config = ReadConfig();
+        var route = Assert.Single(config.RootElement.GetProperty("routes").EnumerateArray(),
+            route => route.GetProperty("route").GetString() == "/_framework/*");
+
+        Assert.Equal("public, max-age=31536000, immutable", ReadHeader(route.GetProperty("headers"), "Cache-Control"));
+    }
+
+    [Fact]
+    public void ImmutableCachingIsLimitedToFrameworkRoute()
+    {
+        using var config = ReadConfig();
+        var globalHeaders = config.RootElement.GetProperty("globalHeaders");
+        Assert.DoesNotContain(globalHeaders.EnumerateObject(), header => header.Name.Equals("Cache-Control", StringComparison.OrdinalIgnoreCase));
+
+        var routes = config.RootElement.GetProperty("routes").EnumerateArray();
+        var route = Assert.Single(routes, route =>
+            route.TryGetProperty("headers", out var headers) &&
+            headers.EnumerateObject().Any(header =>
+                header.Name.Equals("Cache-Control", StringComparison.OrdinalIgnoreCase) &&
+                header.Value.GetString()!.Contains("immutable", StringComparison.OrdinalIgnoreCase)));
+
+        Assert.Equal("/_framework/*", route.GetProperty("route").GetString());
+    }
+
+    private static string ReadHeader(JsonElement headers, string name)
+    {
+        var header = Assert.Single(headers.EnumerateObject(), header => header.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        return header.Value.GetString()!;
+    }
+
     private static JsonDocument ReadConfig()
     {
         var path = Path.Combine(ContentBuildIntegrationTests.FindWebRoot(), "staticwebapp.config.json");

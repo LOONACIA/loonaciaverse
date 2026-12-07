@@ -3,7 +3,14 @@
     "rewrite": "/index.html",
     "exclude": ["/_framework/*", "/content/*", "/js/*", "/css/*", "/fonts/*", "*.{css,js,json,wasm,xml,txt,png,jpg,jpeg,gif,svg,webp,ico,woff2}"]
   },
+  "globalHeaders": {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+  },
   "routes": [
-    { "route": "/content/*", "headers": { "Cache-Control": "no-cache" } }
+    { "route": "/content/*", "headers": { "Cache-Control": "no-cache" } },
+    { "route": "/_framework/*", "headers": { "Cache-Control": "public, max-age=31536000, immutable" } }
   ]
 }
