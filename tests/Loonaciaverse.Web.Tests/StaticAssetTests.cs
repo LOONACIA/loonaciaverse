@@ -20,6 +20,17 @@ public class StaticAssetTests
         AssertFileInsideWebRoot(webRoot, Path.GetFullPath(Path.Combine(webRoot, path)));
     }
 
+    [Fact]
+    public void IndexAdvertisesTheGeneratedRssFeed()
+    {
+        var webRoot = ContentBuildIntegrationTests.FindWebRoot();
+        var document = new HtmlParser().ParseDocument(File.ReadAllText(Path.Combine(webRoot, "index.html")));
+        var link = Assert.Single(document.QuerySelectorAll("head link[rel='alternate'][type='application/rss+xml']"));
+
+        Assert.Equal("/feed.xml", link.GetAttribute("href"));
+        AssertFileInsideWebRoot(webRoot, Path.GetFullPath(Path.Combine(webRoot, "feed.xml")));
+    }
+
     [Theory]
     [InlineData("css/app.css")]
     [InlineData("fonts/pretendard/pretendardvariable-dynamic-subset.css")]
