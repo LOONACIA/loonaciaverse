@@ -9,6 +9,7 @@
 ## 디렉토리 구조
 ```
 loonaciaverse/
+├─ README.md                         # 저장소 소개, 실행 방법, 문서 안내
 ├─ global.json                       # .NET 10 SDK 고정
 ├─ Loonaciaverse.slnx                # .NET 10 SDK 기본 솔루션 형식
 ├─ src/
@@ -24,7 +25,7 @@ loonaciaverse/
 │     ├─ Services/                   # HttpContentService, SceneInterop
 │     └─ wwwroot/
 │        ├─ index.html               # 부팅 화면 마크업, 정적 링크, 공통 OG
-│        ├─ og-image.png             # 1200×630 기본 OG 이미지(임시, 사이트 주인이 교체)
+│        ├─ og-image.png             # 1200×630 기본 OG 이미지(메인 화면 캡처)
 │        ├─ staticwebapp.config.json
 │        ├─ css/  fonts/
 │        ├─ content/                 # [빌드 산출물] ContentBuilder 출력
@@ -183,8 +184,10 @@ export function dispose(): void;
   - 페이지별 `<PageTitle>`, `HeadContent`의 description과 canonical은 런타임에 설정한다.
   - `index.html`에는 사이트 공통 OG 태그와 기본 OG 이미지를 둔다.
   - 공통 OG 값은 `content/site.yml`과 같아야 한다. `og:site_name`, `og:title`, `og:image:alt`는 `title`, `og:description`은 `description`을 쓴다. `og:url`은 `baseUrl` 끝의 `/`를 제거한 뒤 `/`를 붙이고, `og:image`는 같은 기준 URL에 `/og-image.png`를 붙인다. 사이트 설정을 바꿀 때 `index.html`도 함께 고친다.
-  - `og:type`은 `website`, `og:locale`은 `ko_KR`, `twitter:card`는 `summary_large_image`다. 기본 이미지는 `wwwroot/og-image.png`의 1200×630 PNG이며, 사이트 주인이 같은 크기의 최종 이미지로 교체한다. `og:image:width`, `og:image:height`에도 각각 `1200`, `630`을 쓴다.
+  - `og:type`은 `website`, `og:locale`은 `ko_KR`, `twitter:card`는 `summary_large_image`다. 기본 이미지는 메인 화면(OVERVIEW)을 캡처한 `wwwroot/og-image.png`의 1200×630 PNG다. 바꿀 때도 같은 크기의 PNG를 쓴다. `og:image:width`, `og:image:height`에도 각각 `1200`, `630`을 쓴다.
   - `OpenGraphTests`는 `site.yml`에서 빌드한 `universe.json`의 `SiteInfo`와 OG 값의 일치, URL의 절대 HTTPS 형식, 로컬 PNG의 존재·크기, 고정 메타 값과 태그 중복 여부를 검사한다. 일반 description과 canonical은 `index.html`에 넣지 않고 런타임 페이지 메타데이터에 맡기는지도 검사한다.
+  - `index.html`에 RSS 자동 탐지 링크(`<link rel="alternate" type="application/rss+xml" href="/feed.xml">`)를 하나 둔다. `title`은 넣지 않는다. 피드 리더는 피드의 채널 제목을 쓰며, `site.yml`과 맞춰야 할 값을 늘리지 않기 위해서다.
+  - `feed.xml`은 RSS 2.0이다. 채널에 Atom `self` 링크(`{baseUrl}/feed.xml`)와 `lastBuildDate`를 둔다. `lastBuildDate`는 공개 글의 `updated`(없으면 `date`) 중 가장 늦은 날짜이며, 공개 글이 없으면 생략한다. 빌드 시각을 쓰지 않으므로 콘텐츠가 같으면 결과도 같다.
 - **캐시**: `staticwebapp.config.json`에서 `/content/*`에 `Cache-Control: no-cache`를 건다(ETag로 재검증). 배포 직후 옛 콘텐츠가 보이지 않게 하기 위해서다.
 - **SPA 라우팅**: `staticwebapp.config.json`의 `navigationFallback.rewrite`를 `/index.html`로 한다. `exclude`는 `/_framework/*`, `/content/*`, `/js/*`, `/css/*`, `/fonts/*`, `*.{css,js,json,wasm,xml,txt,png,jpg,jpeg,gif,svg,webp,ico,woff2}`로 설정해, 해당 정적 파일 경로에 없는 파일은 진짜 404가 나게 한다.
 - **크기**: Web csproj에 `InvariantGlobalization=true`를 켠다. 날짜는 `yyyy-MM-dd` 형식 문자열로 직접 포맷한다. 한국어 표시에는 영향이 없다.
@@ -195,7 +198,7 @@ export function dispose(): void;
 | 대상 | 도구 | 명령 |
 |---|---|---|
 | ContentBuilder (front matter 파싱, 검증 실패, 인덱스·RSS·sitemap·TOC 생성, 초안 제외, YouTube 임베드, 시리즈 검증·편 순서·산출물) | xUnit | `dotnet test` |
-| Web 컴포넌트·SceneInterop (URL↔포커스, history·닫기, 키보드 순환·DOM 포커스, TRAVEL·실패 시 이동, fallback·수명주기, HUD 스탯·잠금, 상단 바, 목록·상세 렌더, 시리즈 박스·이전/다음·시리즈 페이지, 404), OG 일치·이미지 및 SWA 설정 검사 | xUnit + bUnit + 가짜 `IContentService`·JS interop | `dotnet test` |
+| Web 컴포넌트·SceneInterop (URL↔포커스, history·닫기, 키보드 순환·DOM 포커스, TRAVEL·실패 시 이동, fallback·수명주기, HUD 스탯·잠금, 상단 바, 목록·상세 렌더, 시리즈 박스·이전/다음·시리즈 페이지, 404), OG 일치·이미지, RSS 자동 탐지 링크 및 SWA 설정 검사 | xUnit + bUnit + 가짜 `IContentService`·JS interop | `dotnet test` |
 | 전송량 예산 검사 (집계·제외 대상, `.br` 우선, Pretendard 청크 선택, 필수 자산, 한도 경계, 종료 코드) | xUnit | `dotnet test` |
 | 씬 순수 로직 (공전 위치·시간·정지 조건, 카메라 구도·보간·트윈, 워프 타임라인, 품질 단계, 이름표 상태·링 페이드·궤도선 펼침, 유성 주기) | Vitest | `npm test --prefix scene` |
 | 씬 구성·계약 (천체·별·셰이더 uniforms, 이름표·링, 클릭·호버·강조, 워프 타이머·입력 차단, resize·블룸·dispose) | Vitest + happy-dom, 렌더러·composer 모의 객체 | `npm test --prefix scene` |
