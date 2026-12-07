@@ -7,6 +7,7 @@ namespace Loonaciaverse.ContentBuilder.Tests;
 public class SeoBuilderTests
 {
     private static readonly XNamespace SitemapNamespace = "http://www.sitemaps.org/schemas/sitemap/0.9";
+    private static readonly XNamespace AtomNamespace = "http://www.w3.org/2005/Atom";
     private static readonly string[] SeoFiles = ["feed.xml", "sitemap.xml", "robots.txt"];
 
     [Theory]
@@ -46,6 +47,37 @@ public class SeoBuilderTests
         Assert.Equal("csharp", Assert.Single(items[1].Elements("category")).Value);
         var posts = JsonSerializer.Deserialize<PostSummary[]>(File.ReadAllText(Path.Combine(options.OutputDir, "content", "posts.json")), ContentJson.Options)!;
         Assert.Equal(includeDrafts, posts.Any(post => post.Draft));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RssLastBuildDateIsTheLatestPublicPostDateOrUpdate(bool includeDrafts)
+    {
+        using var directory = new TemporaryDirectory();
+        var options = CreateOptions(directory) with { IncludeDrafts = includeDrafts };
+        WritePost(options, "older", "2026-01-01", "tags: [csharp]\nupdated: 2026-03-01");
+        WritePost(options, "newer", "2026-02-01", "tags: [csharp]");
+        WritePost(options, "draft", "2026-12-01", "draft: true\ntags: [csharp]");
+
+        Assert.True(ContentBuildRunner.Run(options).Success);
+
+        var channel = XDocument.Load(Path.Combine(options.OutputDir, "feed.xml")).Root!.Element("channel")!;
+        Assert.Equal("Sun, 01 Mar 2026 00:00:00 GMT", (string?)Assert.Single(channel.Elements("lastBuildDate")));
+    }
+
+    [Fact]
+    public void RssOmitsLastBuildDateWithoutPublicPosts()
+    {
+        using var directory = new TemporaryDirectory();
+        var options = CreateOptions(directory) with { IncludeDrafts = true };
+        WritePost(options, "draft", "2026-12-01", "draft: true\ntags: [csharp]");
+
+        Assert.True(ContentBuildRunner.Run(options).Success);
+
+        var channel = XDocument.Load(Path.Combine(options.OutputDir, "feed.xml")).Root!.Element("channel")!;
+        Assert.Empty(channel.Elements("item"));
+        Assert.Null(channel.Element("lastBuildDate"));
     }
 
     [Theory]
@@ -92,6 +124,10 @@ public class SeoBuilderTests
         var feed = XDocument.Load(Path.Combine(options.OutputDir, "feed.xml"));
         Assert.Equal(new[] { normalized + "/", normalized + "/blog/post" }, feed.Descendants("link").Select(link => link.Value));
         Assert.Equal(normalized + "/blog/post", Assert.Single(feed.Descendants("guid")).Value);
+        var selfLink = Assert.Single(feed.Root!.Element("channel")!.Elements(AtomNamespace + "link"));
+        Assert.Equal(normalized + "/feed.xml", (string?)selfLink.Attribute("href"));
+        Assert.Equal("self", (string?)selfLink.Attribute("rel"));
+        Assert.Equal("application/rss+xml", (string?)selfLink.Attribute("type"));
         var sitemap = XDocument.Load(Path.Combine(options.OutputDir, "sitemap.xml"));
         var routes = new[] { "/", "/projects", "/blog", "/about", "/blog/post", "/projects/project", "/blog/tags/csharp" };
         Assert.Equal(routes.Select(route => normalized + route), sitemap.Descendants(SitemapNamespace + "loc").Select(loc => loc.Value));

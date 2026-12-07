@@ -8,6 +8,7 @@ namespace Loonaciaverse.ContentBuilder;
 public static class SeoBuilder
 {
     private static readonly XNamespace SitemapNamespace = "http://www.sitemaps.org/schemas/sitemap/0.9";
+    private static readonly XNamespace AtomNamespace = "http://www.w3.org/2005/Atom";
 
     public static void Build(string outputDir)
     {
@@ -20,22 +21,34 @@ public static class SeoBuilder
         var channel = new XElement("channel",
             new XElement("title", site.Title),
             new XElement("link", baseUrl + "/"),
+            new XElement(AtomNamespace + "link",
+                new XAttribute("href", baseUrl + "/feed.xml"),
+                new XAttribute("rel", "self"),
+                new XAttribute("type", "application/rss+xml")),
             new XElement("description", site.Description),
             new XElement("language", "ko"));
+        if (posts.Length > 0)
+        {
+            // The channel changes when a public post is published or updated, so the build time is not used.
+            channel.Add(new XElement("lastBuildDate", FormatRssDate(posts.Max(post => post.Updated ?? post.Date))));
+        }
+
         foreach (var post in posts)
         {
             var url = $"{baseUrl}/blog/{post.Slug}";
-            var published = post.Date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).ToString("R", CultureInfo.InvariantCulture);
             channel.Add(new XElement("item",
                 new XElement("title", post.Title),
                 new XElement("link", url),
                 new XElement("guid", new XAttribute("isPermaLink", "true"), url),
-                new XElement("pubDate", published),
+                new XElement("pubDate", FormatRssDate(post.Date)),
                 new XElement("description", post.Summary),
                 post.Tags.Select(tag => new XElement("category", tag))));
         }
 
-        new XDocument(new XElement("rss", new XAttribute("version", "2.0"), channel)).Save(Path.Combine(outputDir, "feed.xml"));
+        new XDocument(new XElement("rss",
+            new XAttribute("version", "2.0"),
+            new XAttribute(XNamespace.Xmlns + "atom", AtomNamespace),
+            channel)).Save(Path.Combine(outputDir, "feed.xml"));
 
         var urls = new XElement(SitemapNamespace + "urlset");
         foreach (var route in new[] { "/", "/projects", "/blog", "/about" })
@@ -88,6 +101,11 @@ public static class SeoBuilder
         }
 
         return errors;
+    }
+
+    private static string FormatRssDate(DateOnly date)
+    {
+        return date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).ToString("R", CultureInfo.InvariantCulture);
     }
 
     private static XElement CreateSitemapUrl(string url, DateOnly? lastModified = null)
