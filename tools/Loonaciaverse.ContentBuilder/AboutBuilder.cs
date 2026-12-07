@@ -36,7 +36,9 @@ public static class AboutBuilder
             return new BuildResult(validator.Errors);
         }
 
-        var profile = new AboutProfile(data.Name, data.Title, data.Stack ?? [], data.Email, data.Github, data.Linkedin, Markdown.ToHtml(document.Body, Pipeline));
+        var markdown = Markdown.Parse(document.Body, Pipeline);
+        ContentImages.Annotate(markdown, null);
+        var profile = new AboutProfile(data.Name, data.Title, data.Stack ?? [], data.Email, data.Github, data.Linkedin, markdown.ToHtml(Pipeline));
         Directory.CreateDirectory(contentOutputDir);
         File.WriteAllText(Path.Combine(contentOutputDir, "about.json"), JsonSerializer.Serialize(profile, ContentJson.Options));
         return new BuildResult([]);

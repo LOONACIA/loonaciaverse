@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -28,10 +29,23 @@ public static class ContentAssets
 
     public static bool FileExists(string sourceDir, string url)
     {
+        return TryResolveFile(sourceDir, url, out _);
+    }
+
+    public static bool TryResolveFile(string sourceDir, string url, [NotNullWhen(true)] out string? fullPath)
+    {
         var path = Uri.UnescapeDataString(url.Split('?', '#')[0]);
-        var fullPath = Path.GetFullPath(Path.Combine(sourceDir, path));
-        var relativePath = Path.GetRelativePath(sourceDir, fullPath);
-        return !Path.IsPathRooted(relativePath) && relativePath != ".." && !relativePath.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal) && File.Exists(fullPath);
+        var candidate = Path.GetFullPath(Path.Combine(sourceDir, path));
+        var relativePath = Path.GetRelativePath(sourceDir, candidate);
+        if (!Path.IsPathRooted(relativePath) && relativePath != ".." &&
+            !relativePath.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal) && File.Exists(candidate))
+        {
+            fullPath = candidate;
+            return true;
+        }
+
+        fullPath = null;
+        return false;
     }
 
     public static void CopyFiles(string sourceDir, string outputDir)

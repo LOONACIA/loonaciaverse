@@ -35,12 +35,14 @@ public static class ProjectBuilder
             var assetBaseUrl = $"/content/projects/{data.Slug}/";
             var thumbnail = ContentAssets.RewriteUrl(data.Thumbnail, assetBaseUrl);
             var summary = new ProjectSummary(data.Slug, data.Title, data.Summary, data.Period, data.Role, data.Stack ?? [], data.Links ?? [], thumbnail, data.Featured, data.Order, data.Draft);
+            var assetSourceDir = Path.Combine(contentDir, "projects", data.Slug);
             var markdown = Markdown.Parse(document.Body, Pipeline);
+            ContentImages.Annotate(markdown, assetSourceDir);
             ContentAssets.RewriteUrls(markdown, assetBaseUrl);
             var detail = new ProjectDetail(summary, markdown.ToHtml(Pipeline));
             var projectsOutputDir = Path.Combine(contentOutputDir, "projects");
             Directory.CreateDirectory(projectsOutputDir);
-            ContentAssets.CopyFiles(Path.Combine(contentDir, "projects", data.Slug), Path.Combine(projectsOutputDir, data.Slug));
+            ContentAssets.CopyFiles(assetSourceDir, Path.Combine(projectsOutputDir, data.Slug));
             File.WriteAllText(Path.Combine(projectsOutputDir, $"{data.Slug}.json"), JsonSerializer.Serialize(detail, ContentJson.Options));
             summaries.Add(summary);
         }

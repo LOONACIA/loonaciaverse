@@ -80,14 +80,16 @@ public static class PostBuilder
         {
             var data = document.Data;
             var assetBaseUrl = $"/content/posts/{data.Slug}/";
+            var assetSourceDir = Path.Combine(postsDir, data.Slug);
             var markdown = Markdown.Parse(document.Body, Pipeline);
+            ContentImages.Annotate(markdown, assetSourceDir);
             var toc = markdown.Descendants<HeadingBlock>().Where(heading => heading.Level is 2 or 3).Select(CreateTocEntry).ToArray();
             ContentAssets.RewriteUrls(markdown, assetBaseUrl);
             var series = data.Series is not null && postSeries.TryGetValue(data.Series, out var foundSeries) ? foundSeries : null;
             var detail = new PostDetail(summary, markdown.ToHtml(Pipeline), toc, series);
             var postsOutputDir = Path.Combine(contentOutputDir, "posts");
             Directory.CreateDirectory(postsOutputDir);
-            ContentAssets.CopyFiles(Path.Combine(postsDir, data.Slug), Path.Combine(postsOutputDir, data.Slug));
+            ContentAssets.CopyFiles(assetSourceDir, Path.Combine(postsOutputDir, data.Slug));
             File.WriteAllText(Path.Combine(postsOutputDir, $"{summary.Slug}.json"), JsonSerializer.Serialize(detail, ContentJson.Options));
         }
 
