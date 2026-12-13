@@ -78,6 +78,15 @@ a {
     outline-offset: 4px;
 }
 
+h1,
+h2,
+h3,
+h4 {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+}
+
 .visually-hidden {
     position: absolute;
     width: 1px;

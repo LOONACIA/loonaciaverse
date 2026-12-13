@@ -207,6 +207,7 @@ HUD가 열리거나 선택한 천체가 바뀌면 키보드 포커스를 HUD 제
 | `--font-body` | Pretendard | 한글이 들어가는 모든 텍스트 |
 
 HUD 라벨은 대문자로 쓰고 `letter-spacing: 0.12em`을 준다.
+제목(h1~h4)은 한글 어절 중간에서 끊지 않고(`word-break: keep-all`) 줄 길이를 고르게 나눈다(`text-wrap: balance`). 본문 문단에는 적용하지 않는다.
 
 ## 9. 렌더 품질 단계
 | 항목 | 데스크톱 | 모바일(터치, 좁은 화면) |
