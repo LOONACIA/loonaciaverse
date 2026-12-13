@@ -48,23 +48,23 @@ function createOrbitTrail(color: string) {
         float trail = mix(1.0, 0.2, fromPlanet / PI) + head;
         float radius = length(vPosition);
         float distance = abs(radius - 1.0) * uRadius;
-        float line = (1.0 - smoothstep(0.004, 0.014, distance)) * 0.8 + exp(-distance * 50.0) * 0.3;
+        float line = (1.0 - smoothstep(0.004, 0.014, distance)) * 0.5 + exp(-distance * 50.0) * 0.18;
 
         // Grid on the orbital plane inside the orbit, brighter toward the orbit line.
         float inside = 1.0 - smoothstep(0.985, 0.995, radius);
         float toOrbit = smoothstep(0.15, 1.0, radius);
-        float fill = toOrbit * toOrbit * toOrbit * 0.04;
+        float fill = toOrbit * toOrbit * toOrbit * 0.016;
         // Widths are in world units, so the grid lines stay as thin as the orbit line.
         float ringDistance = abs(fract(radius * 6.0 + 0.5) - 0.5) / 6.0 * uRadius;
-        float rings = (1.0 - smoothstep(0.004, 0.012, ringDistance)) * 0.22;
+        float rings = (1.0 - smoothstep(0.004, 0.012, ringDistance)) * 0.13;
         float angle = atan(vPosition.y, vPosition.x);
         float spokeDistance = abs(fract(angle * 12.0 / (2.0 * PI) + 0.5) - 0.5) * 2.0 * PI / 12.0 * radius * uRadius;
-        float spokes = (1.0 - smoothstep(0.004, 0.012, spokeDistance)) * 0.14;
+        float spokes = (1.0 - smoothstep(0.004, 0.012, spokeDistance)) * 0.08;
         // Ticks just inside the orbit line, spaced and sized the same on every orbit.
         float tickCount = floor(2.0 * PI * uRadius / 0.3);
         float tickDistance = abs(fract(angle * tickCount / (2.0 * PI) + 0.5) - 0.5) * 2.0 * PI / tickCount * radius * uRadius;
         float tickBand = step((1.0 - radius) * uRadius, 0.22);
-        float ticks = (1.0 - smoothstep(0.005, 0.012, tickDistance)) * tickBand * 0.4;
+        float ticks = (1.0 - smoothstep(0.005, 0.012, tickDistance)) * tickBand * 0.28;
         float grid = (max(max(rings, spokes), ticks) * toOrbit + fill) * inside;
 
         gl_FragColor = vec4(uColor, (line + grid) * trail * visible * uOpacity);
