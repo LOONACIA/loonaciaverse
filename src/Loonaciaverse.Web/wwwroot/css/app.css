@@ -44,9 +44,11 @@
     --color-surface: rgba(11, 18, 32, 0.8);
     --color-hud: #5fd4ff;
     --color-hud-dim: rgba(95, 212, 255, 0.35);
+    --color-hud-fill: rgba(95, 212, 255, 0.1);
     --color-text: #e6eef7;
     --color-text-muted: #8a9bb0;
     --color-locked: #ffb347;
+    --color-locked-dim: rgba(255, 179, 71, 0.4);
     --color-danger: #ff5f6d;
     --font-display: "Michroma", sans-serif;
     --font-hud: "Rajdhani", sans-serif;

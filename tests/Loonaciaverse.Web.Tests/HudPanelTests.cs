@@ -6,6 +6,31 @@ namespace Loonaciaverse.Web.Tests;
 public class HudPanelTests
 {
     [Theory]
+    [InlineData(true, null)]
+    [InlineData(true, "/blog")]
+    [InlineData(false, null)]
+    [InlineData(false, "/blog")]
+    public void TravelShowsLockIconOnlyForLockedBodies(bool locked, string? route)
+    {
+        using var context = new BunitContext();
+        var universe = TestContent.Universe();
+        var body = universe.Bodies[2] with { Locked = locked, Route = route };
+        var component = context.Render<HudPanel>(parameters => parameters.Add(p => p.Body, body).Add(p => p.Stats, universe.Stats));
+
+        var travel = component.Find("button.hud-travel");
+        Assert.Equal("TRAVEL", travel.TextContent);
+        if (locked)
+        {
+            var icon = Assert.Single(travel.QuerySelectorAll("svg.lock-icon"));
+            Assert.Equal("true", icon.GetAttribute("aria-hidden"));
+        }
+        else
+        {
+            Assert.Empty(travel.QuerySelectorAll("svg"));
+        }
+    }
+
+    [Theory]
     [InlineData("about")]
     [InlineData("projects")]
     [InlineData("blog")]

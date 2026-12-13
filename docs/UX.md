@@ -102,7 +102,7 @@ HUD가 열리거나 선택한 천체가 바뀌면 키보드 포커스를 HUD 제
 - 각 항목(4.7의 라벨과 값)은 천체 가장자리에서 꺾여 나온 선에 매단다. 라벨은 선 위에, 값은 선 아래에 두고 둘 다 선의 바깥쪽 끝에 맞춘다. 선은 라벨과 값 중 넓은 쪽 끝에서 멈춘다.
 - 항목 순서대로 왼쪽 위, 오른쪽 위, 오른쪽 아래 자리에 놓고, 항목이 셋 이상이면 마지막 항목(대개 카드)을 왼쪽 아래에 놓는다. 잠긴 천체의 `COMING SOON`은 오른쪽 위에 둔다.
 - 콜아웃은 카메라가 도착한 뒤에 나타난다. 그래야 선이 천체에 닿는다.
-- TRAVEL은 하단 중앙, BACK은 오른쪽 아래에 둔다.
+- TRAVEL은 하단 중앙, BACK은 오른쪽 아래에 둔다. TRAVEL은 주 행동이므로 청록 실선 테두리와 옅은 청록 배경(`--color-hud-fill`)으로 BACK보다 강조한다.
 ```
 ┌──────────────────────────────────────────────────────────────────┐
 │                            ARCHIVA                               │
@@ -130,7 +130,7 @@ HUD가 열리거나 선택한 천체가 바뀌면 키보드 포커스를 HUD 제
 | about | `CLASS` 직함, `PRIMARY STACK` 주 스택, `COMMS` 이메일·GitHub·LinkedIn 아이콘 링크 |
 | projects | `PROJECTS` 개수, `PRIMARY STACK` 프로젝트 stack 빈도 상위 3개, `FEATURED` 대표 프로젝트 카드(썸네일, 제목). 카드를 누르면 `/projects/{slug}`로 바로 간다 |
 | blog | `POSTS` 개수, `LAST TRANSMISSION` 최신 글 날짜, `TOP TAGS` 상위 3개, `LATEST` 최신 글 카드. 카드를 누르면 `/blog/{slug}`로 바로 간다 |
-| playground | `STATUS` SIGNAL UNCONFIRMED, `COMING SOON`. TRAVEL은 비활성(잠금 색) |
+| playground | `STATUS` SIGNAL UNCONFIRMED, `COMING SOON`. TRAVEL은 비활성이며 자물쇠 아이콘과 흐린 잠금색 테두리(`--color-locked-dim`)로 표시한다 |
 
 모든 천체 HUD 맨 위에는 세계관 이름과 부제가 있다.
 
@@ -198,9 +198,11 @@ HUD가 열리거나 선택한 천체가 바뀌면 키보드 포커스를 HUD 제
 | `--color-surface` | `rgba(11, 18, 32, 0.8)` | HUD 패널, 카드 |
 | `--color-hud` | `#5fd4ff` | HUD 강조, 링크, 게이지 |
 | `--color-hud-dim` | `rgba(95, 212, 255, 0.35)` | HUD 선, 테두리 |
+| `--color-hud-fill` | `rgba(95, 212, 255, 0.1)` | 주 행동 버튼 배경 |
 | `--color-text` | `#e6eef7` | 본문 |
 | `--color-text-muted` | `#8a9bb0` | 메타, 요약 |
 | `--color-locked` | `#ffb347` | 잠금, DRAFT |
+| `--color-locked-dim` | `rgba(255, 179, 71, 0.4)` | 잠긴 컨트롤 테두리 |
 | `--color-danger` | `#ff5f6d` | SIGNAL LOST |
 | `--font-display` | Michroma | 사이트 로고, 큰 영어 타이틀 |
 | `--font-hud` | Rajdhani | HUD 라벨, 수치, 날짜 |

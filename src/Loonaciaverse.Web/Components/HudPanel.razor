@@ -2,7 +2,11 @@
     <BodyInfo Body="Body" Stats="Stats" @ref="bodyInfo" />
     <div class="hud-actions">
         <button class="hud-back" type="button" @onclick="OnClose">BACK</button>
-        <button class="hud-travel" type="button" disabled="@(Body.Locked || Body.Route is null)" @onclick="OnTravel">TRAVEL</button>
+        <button class="hud-travel" type="button" disabled="@(Body.Locked || Body.Route is null)" @onclick="OnTravel">
+            @if (Body.Locked)
+            {
+                <LockIcon />
+            }TRAVEL</button>
     </div>
 </section>
 

@@ -10,7 +10,11 @@
                 }
                 else
                 {
-                    <span class="travel" aria-disabled="true">TRAVEL</span>
+                    <span class="travel" aria-disabled="true">
+                        @if (body.Locked)
+                        {
+                            <LockIcon />
+                        }TRAVEL</span>
                 }
             </footer>
         </article>

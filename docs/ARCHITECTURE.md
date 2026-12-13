@@ -20,6 +20,7 @@ loonaciaverse/
 │     │  ├─ StarSystem.razor         # 씬 수명주기, URL 포커스, 키보드 입력, HUD·목록형 홈 전환
 │     │  ├─ HudPanel.razor           # HUD(데스크톱 콜아웃, 모바일 하단 시트), 닫기·TRAVEL 버튼
 │     │  ├─ BodyInfo.razor           # HUD와 목록형 홈이 공유하는 천체 정보
+│     │  ├─ LockIcon.razor           # 잠긴 TRAVEL에 붙는 자물쇠 아이콘
 │     │  ├─ ListHome.razor           # 씬을 쓸 수 없을 때의 카드 목록
 │     │  └─ ...                      # 상단 바, 콘텐츠 카드 등
 │     ├─ Services/                   # HttpContentService, SceneInterop

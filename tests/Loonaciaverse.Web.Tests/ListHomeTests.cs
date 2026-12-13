@@ -5,6 +5,31 @@ namespace Loonaciaverse.Web.Tests;
 
 public class ListHomeTests
 {
+    [Theory]
+    [InlineData(true, null)]
+    [InlineData(true, "/blog")]
+    [InlineData(false, null)]
+    [InlineData(false, "/blog")]
+    public void TravelShowsLockIconOnlyForLockedBodies(bool locked, string? route)
+    {
+        using var context = new BunitContext();
+        var universe = TestContent.Universe();
+        var body = universe.Bodies[2] with { Locked = locked, Route = route };
+        var component = context.Render<ListHome>(parameters => parameters.Add(p => p.Universe, universe with { Bodies = [body] }));
+
+        var travel = component.Find("footer .travel");
+        Assert.Equal("TRAVEL", travel.TextContent);
+        if (locked)
+        {
+            var icon = Assert.Single(travel.QuerySelectorAll("svg.lock-icon"));
+            Assert.Equal("true", icon.GetAttribute("aria-hidden"));
+        }
+        else
+        {
+            Assert.Empty(travel.QuerySelectorAll("svg"));
+        }
+    }
+
     [Fact]
     public void RendersCardsAndTravelLinksInUniverseOrder()
     {

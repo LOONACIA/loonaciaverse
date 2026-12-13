@@ -20,18 +20,31 @@
 }
 
 .hud-travel {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     min-width: 12rem;
 }
 
-.hud-back:hover,
-.hud-travel:enabled:hover {
+.hud-back:hover {
     border-color: var(--color-hud);
     background: var(--color-bg);
 }
 
+.hud-travel:enabled {
+    border-color: var(--color-hud);
+    background: var(--color-hud-fill);
+}
+
+.hud-travel:enabled:hover {
+    box-shadow: 0 0 1rem var(--color-hud-dim);
+}
+
 .hud-travel:disabled {
-    border-color: var(--color-locked);
+    border-color: var(--color-locked-dim);
     color: var(--color-locked);
+    background: var(--color-surface);
+    box-shadow: none;
     cursor: default;
 }
 
