@@ -1,5 +1,5 @@
-import { PerspectiveCamera, Raycaster, Vector2, WebGLRenderer } from "three";
-import type { Quaternion, Vector3 } from "three";
+import { PerspectiveCamera, Raycaster, Vector2, Vector3, WebGLRenderer } from "three";
+import type { Quaternion } from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
@@ -9,6 +9,8 @@ import { CameraTween, focusPose, overviewPose } from "./camera";
 import type { Pose } from "./camera";
 import { createBodyLabel } from "./labels";
 import { shouldPauseOrbits } from "./orbit";
+import { pickNearestTarget, screenRadius, TOUCH_MIN_RADIUS_PX } from "./pick";
+import type { ScreenTarget } from "./pick";
 import { getQuality } from "./quality";
 import type { RenderQuality } from "./quality";
 import { createFocusRing } from "./ring";
@@ -248,18 +250,39 @@ export function init(container: HTMLElement, universe: UniverseDto, callbacks: D
 
   const raycaster = new Raycaster();
   const pointer = new Vector2();
-  const pick = (event: MouseEvent): string | null => {
+  const pick = (event: MouseEvent, allowTouchFallback = false): string | null => {
     const bounds = renderer.domElement.getBoundingClientRect();
     if (bounds.width <= 0 || bounds.height <= 0) return null;
     pointer.set((event.clientX - bounds.left) / bounds.width * 2 - 1, -(event.clientY - bounds.top) / bounds.height * 2 + 1);
     camera.updateMatrixWorld();
     system.scene.updateMatrixWorld(true);
     raycaster.setFromCamera(pointer, camera);
-    return raycaster.intersectObjects(system.pickables, false)[0]?.object.userData.bodyId ?? null;
+    const hit = raycaster.intersectObjects(system.pickables, false)[0]?.object.userData.bodyId ?? null;
+    if (hit !== null || !allowTouchFallback) return hit;
+
+    const targets: ScreenTarget[] = [];
+    for (const body of system.bodies) {
+      const center = new Vector3().setFromMatrixPosition(body.matrixWorld);
+      const distance = camera.position.distanceTo(center);
+      const projected = center.project(camera);
+      if (projected.z < -1 || projected.z > 1) continue;
+      targets.push({
+        id: body.userData.bodyId,
+        x: bounds.left + (projected.x + 1) * bounds.width / 2,
+        y: bounds.top + (1 - projected.y) * bounds.height / 2,
+        radius: screenRadius(body.geometry.parameters.radius, distance, camera.fov, bounds.height),
+      });
+    }
+    return pickNearestTarget(targets, event.clientX, event.clientY, TOUCH_MIN_RADIUS_PX);
+  };
+  // Some browsers dispatch click as a MouseEvent without pointerType.
+  let lastPointerType = "mouse";
+  const onPointerDown = (event: PointerEvent) => {
+    lastPointerType = event.pointerType;
   };
   const onClick = (event: MouseEvent) => {
     if (current.warp) return;
-    void current.callbacks.invokeMethodAsync("OnBodyClicked", pick(event)).catch(() => {});
+    void current.callbacks.invokeMethodAsync("OnBodyClicked", pick(event, lastPointerType === "touch")).catch(() => {});
   };
   const onPointerLeave = () => {
     if (current.warp) return;
@@ -290,6 +313,7 @@ export function init(container: HTMLElement, universe: UniverseDto, callbacks: D
     return label;
   });
   const removePointerListeners = () => {
+    renderer.domElement.removeEventListener("pointerdown", onPointerDown);
     renderer.domElement.removeEventListener("click", onClick);
     renderer.domElement.removeEventListener("pointermove", onPointerMove);
     renderer.domElement.removeEventListener("pointerleave", onPointerLeave);
@@ -308,6 +332,7 @@ export function init(container: HTMLElement, universe: UniverseDto, callbacks: D
   resize();
   observer.observe(container);
   document.addEventListener("visibilitychange", onVisibilityChange);
+  renderer.domElement.addEventListener("pointerdown", onPointerDown);
   renderer.domElement.addEventListener("click", onClick);
   renderer.domElement.addEventListener("pointermove", onPointerMove);
   renderer.domElement.addEventListener("pointerleave", onPointerLeave);

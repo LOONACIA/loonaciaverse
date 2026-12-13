@@ -5,6 +5,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { focusPose, overviewPose } from "./camera";
+import * as picking from "./pick";
 import { clearFocus, dispose, focus, highlight, init, warp } from "./scene";
 import type { DotNetCallbacks, UniverseDto } from "./types";
 import { WARP_DURATION_MS } from "./warp";
@@ -404,6 +405,68 @@ describe("scene focus and input", () => {
     active.domElement.dispatchEvent(new PointerEvent("pointerleave"));
     expect(callbacks.invokeMethodAsync).not.toHaveBeenCalled();
     expect(active.domElement.style.cursor).toBe("");
+  });
+});
+
+describe("portrait touch picking", () => {
+  function startPortraitScene() {
+    const { active, camera, body } = startScene();
+    const canvas = active.domElement;
+    const bounds = new DOMRect(20, 30, 390, 800);
+    vi.mocked(canvas.getBoundingClientRect).mockReturnValue(bounds);
+    Object.defineProperty(container, "clientWidth", { value: bounds.width });
+    resize([], {} as ResizeObserver);
+    tick(16);
+    camera.updateMatrixWorld();
+    const projected = body.position.clone().project(camera);
+    const clientX = bounds.left + (1 + projected.x) * bounds.width / 2;
+    const clientY = bounds.top + (1 - projected.y) * bounds.height / 2;
+    const distance = camera.position.distanceTo(body.position);
+    const radius = picking.screenRadius(body.geometry.parameters.radius, distance, camera.fov, bounds.height);
+    expect(radius).toBeLessThan(24);
+    expect(radius + 6).toBeLessThan(24);
+
+    function click(pointerType: string, offset = radius + 6) {
+      const position = { clientX: clientX - offset, clientY };
+      canvas.dispatchEvent(new PointerEvent("pointerdown", { ...position, pointerType }));
+      canvas.dispatchEvent(new MouseEvent("click", position));
+    }
+    return { click, canvas, near: { clientX: clientX - (radius + 6), clientY } };
+  }
+
+  it("uses a direct touch hit without searching for nearby targets", () => {
+    const { click } = startPortraitScene();
+    const nearest = vi.spyOn(picking, "pickNearestTarget");
+    click("touch", 0);
+    expect(callbacks.invokeMethodAsync).toHaveBeenCalledWith("OnBodyClicked", "planet");
+    expect(nearest).not.toHaveBeenCalled();
+  });
+
+  it("extends only touch taps after a raycast miss", () => {
+    const { click, canvas, near } = startPortraitScene();
+    click("touch");
+    expect(callbacks.invokeMethodAsync).toHaveBeenLastCalledWith("OnBodyClicked", "planet");
+    for (const pointerType of ["mouse", "pen"]) {
+      canvas.dispatchEvent(new PointerEvent("pointermove", { ...near, pointerType }));
+      expect(canvas.style.cursor).toBe("");
+      click(pointerType);
+      expect(callbacks.invokeMethodAsync).toHaveBeenLastCalledWith("OnBodyClicked", null);
+    }
+    expect(callbacks.invokeMethodAsync).toHaveBeenCalledTimes(3);
+  });
+
+  it("reports empty space beyond 24px", () => {
+    const { click } = startPortraitScene();
+    click("touch", 30);
+    expect(callbacks.invokeMethodAsync).toHaveBeenCalledWith("OnBodyClicked", null);
+  });
+
+  it("ignores touch taps during warp", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    const { click } = startPortraitScene();
+    void warp("planet");
+    click("touch");
+    expect(callbacks.invokeMethodAsync).not.toHaveBeenCalled();
   });
 });
 

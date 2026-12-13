@@ -91,6 +91,8 @@ OVERVIEW ──선택──▶ FOCUSED(id) ──TRAVEL──▶ WARPING(id) ─
 | ←/→ (FOCUSED 상태) | 이전/다음 천체로 FOCUSED(replace). 양 끝에서 순환한다 |
 | Enter | 천체 버튼에서는 FOCUSED, TRAVEL 버튼에서는 WARPING |
 
+터치 탭은 천체가 작게 보여도 맞히기 쉽도록, 천체를 직접 맞히지 못했을 때 화면상 중심에서 반경 24px(천체가 그보다 크게 보이면 그 반지름) 안에 든 천체 중 가장 가까운 것을 탭한 것으로 본다. 마우스·펜과 호버는 천체를 직접 맞혀야 한다.
+
 키보드 접근성을 위해 HUD 레이어에 천체마다 `<button>`을 둔다(접근 가능한 이름은 "ARCHIVA — BLOG"). 순서는 about → projects → blog → playground다.
 HUD가 열리거나 선택한 천체가 바뀌면 키보드 포커스를 HUD 제목으로 옮긴다. 제목은 컨트롤이 아니므로 포커스 외곽선을 그리지 않는다. HUD가 닫히면 메인 화면 루트로 옮긴다.
 
