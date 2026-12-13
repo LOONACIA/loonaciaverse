@@ -24,6 +24,7 @@ export function createSystem(universe: UniverseDto, starCount = DESKTOP_STAR_COU
   scene.background = new Color("#05070d");
   const clock = new OrbitClock();
   const animatedMaterials: ShaderMaterial[] = [];
+  const pickables: Mesh[] = [];
   let elapsedSeconds = 0;
   const bodies = universe.bodies.map((body) => {
     const isStar = body.orbit === null;
@@ -34,6 +35,7 @@ export function createSystem(universe: UniverseDto, starCount = DESKTOP_STAR_COU
     animatedMaterials.push(material);
     const mesh = new Mesh(geometry, material);
     mesh.userData.bodyId = body.id;
+    pickables.push(mesh);
     const position = orbitPosition(body.orbit, 0);
     mesh.position.set(position.x, 0, position.z);
     scene.add(mesh);
@@ -59,6 +61,8 @@ export function createSystem(universe: UniverseDto, starCount = DESKTOP_STAR_COU
       const ring = new Mesh(new RingGeometry(PLANET_RING_INNER, PLANET_RING_OUTER, 128), createPlanetRingMaterial(body.visual));
       ring.rotation.x = -Math.PI / 2;
       ring.scale.setScalar(PLANET_RADIUS);
+      ring.userData.bodyId = body.id;
+      pickables.push(ring);
       mesh.add(ring);
     }
 
@@ -116,6 +120,7 @@ export function createSystem(universe: UniverseDto, starCount = DESKTOP_STAR_COU
   return {
     scene,
     bodies,
+    pickables,
     radius,
     setWarpStreak(direction: Vector3, amount: number): void {
       streaks.visible = amount > 0;

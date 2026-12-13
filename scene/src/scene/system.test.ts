@@ -46,6 +46,18 @@ describe("createSystem", () => {
     expect(bodies.every((mesh) => mesh.geometry instanceof SphereGeometry)).toBe(true);
   });
 
+  it("picks only body spheres and their rings in body order", () => {
+    const [gas, star, planet] = universe.bodies;
+    const system = createSystem({ bodies: [
+      gas, star, { ...planet, visual: { ...planet.visual, surface: "terran" } },
+    ] });
+    systems.push(system);
+    const [giant, sun, terran] = system.bodies;
+    const ring = giant.children.find((child) => child instanceof Mesh && child.geometry instanceof RingGeometry);
+    expect(ring?.userData.bodyId).toBe(gas.id);
+    expect(system.pickables).toEqual([giant, ring, sun, terran]);
+  });
+
   it("uses orbit null to place a larger self-lit star at the origin", () => {
     const { scene, bodies, update } = makeSystem();
     update(30);

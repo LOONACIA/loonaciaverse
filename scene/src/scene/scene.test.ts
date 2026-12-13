@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LineSegments, Mesh, PerspectiveCamera, Points, Scene, SphereGeometry, WebGLRenderer } from "three";
+import { LineSegments, Mesh, PerspectiveCamera, Points, Raycaster, Scene, SphereGeometry, Vector2, Vector3, WebGLRenderer } from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
@@ -184,8 +184,8 @@ describe("scene lifecycle", () => {
   });
 });
 
-function startScene() {
-  init(container, universe, callbacks);
+function startScene(data: UniverseDto = universe) {
+  init(container, data, callbacks);
   const active = renderer();
   vi.spyOn(active.domElement, "getBoundingClientRect").mockReturnValue({ left: 20, top: 30, width: 1200, height: 800 } as DOMRect);
   tick(0);
@@ -341,6 +341,27 @@ describe("scene focus and input", () => {
     expect(active.domElement.style.cursor).toBe("");
     tick(2000);
     expect(body.position.equals(initial)).toBe(false);
+  });
+
+  it("clicks and hovers a gas planet through its ring outside the sphere", () => {
+    const [planet] = universe.bodies;
+    const { active, camera, body } = startScene({ bodies: [
+      { ...planet, visual: { ...planet.visual, surface: "gas" } },
+    ] });
+    camera.updateMatrixWorld();
+    const radius = body.geometry.parameters.radius;
+    const local = new Vector3(0.8, 0, 0.6).multiplyScalar(1.75 * radius);
+    const projected = body.localToWorld(local).project(camera);
+    // The projected point must lie outside the sphere's silhouette.
+    const raycaster = new Raycaster();
+    raycaster.setFromCamera(new Vector2(projected.x, projected.y), camera);
+    expect(raycaster.ray.distanceToPoint(body.position)).toBeGreaterThan(radius);
+
+    const position = { clientX: 20 + (projected.x + 1) * 600, clientY: 30 + (1 - projected.y) * 400 };
+    active.domElement.dispatchEvent(new MouseEvent("click", position));
+    expect(callbacks.invokeMethodAsync).toHaveBeenCalledWith("OnBodyClicked", planet.id);
+    active.domElement.dispatchEvent(new PointerEvent("pointermove", { ...position, pointerType: "mouse" }));
+    expect(active.domElement.style.cursor).toBe("pointer");
   });
 
   it("clears hover over empty space and ignores touch hover", () => {

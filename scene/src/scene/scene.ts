@@ -255,7 +255,7 @@ export function init(container: HTMLElement, universe: UniverseDto, callbacks: D
     camera.updateMatrixWorld();
     system.scene.updateMatrixWorld(true);
     raycaster.setFromCamera(pointer, camera);
-    return raycaster.intersectObjects(system.bodies, false)[0]?.object.userData.bodyId ?? null;
+    return raycaster.intersectObjects(system.pickables, false)[0]?.object.userData.bodyId ?? null;
   };
   const onClick = (event: MouseEvent) => {
     if (current.warp) return;
