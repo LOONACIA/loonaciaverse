@@ -16,7 +16,7 @@
             <ul class="blog-tags" aria-label="태그">
                 @foreach (var tag in tags)
                 {
-                    <li><a class="chip" href="/blog/tags/@Uri.EscapeDataString(tag.Key)">@tag.Key</a></li>
+                    <li><a class="chip" href="/blog/tags/@Uri.EscapeDataString(tag.Key)" data-count="@tag.Count()">@tag.Key</a></li>
                 }
             </ul>
             @foreach (var post in posts)

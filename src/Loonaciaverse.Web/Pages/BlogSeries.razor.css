@@ -5,8 +5,28 @@
 }
 
 .all-posts {
-    display: inline-block;
-    margin-bottom: 0.5rem;
+    display: inline-flex;
+    align-items: center;
+    margin-bottom: 1rem;
+    padding: 0.35rem 0.8rem;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 2px;
+    background: var(--color-surface);
+    color: var(--color-hud);
+    font-size: 0.875rem;
+    text-decoration: none;
+    transition:
+        color var(--duration-ui) var(--ease-ui),
+        border-color var(--duration-ui) var(--ease-ui),
+        background-color var(--duration-ui) var(--ease-ui),
+        box-shadow var(--duration-ui) var(--ease-ui);
+}
+
+.all-posts:hover,
+.all-posts:focus-visible {
+    border-color: var(--color-hud);
+    background: var(--color-hud-fill);
+    box-shadow: 0 0 0.75rem var(--color-hud-glow);
 }
 
 .series-summary {

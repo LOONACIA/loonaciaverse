@@ -1,0 +1,35 @@
+.content-loading {
+    position: relative;
+    width: min(100%, 14rem);
+    height: 2px;
+    margin: clamp(4rem, 16vh, 9rem) auto;
+    overflow: hidden;
+    background: var(--color-border-subtle);
+}
+
+.content-loading::after {
+    position: absolute;
+    inset: 0;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, var(--color-hud), transparent);
+    content: "";
+    animation: hud-scan 1.1s ease-in-out infinite;
+}
+
+@keyframes hud-scan {
+    from {
+        transform: translateX(-100%);
+    }
+
+    to {
+        transform: translateX(350%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .content-loading::after {
+        width: 100%;
+        opacity: 0.5;
+        animation: none;
+    }
+}

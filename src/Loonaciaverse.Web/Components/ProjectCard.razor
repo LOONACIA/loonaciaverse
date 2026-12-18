@@ -1,12 +1,14 @@
-<a class="project-card" href="/projects/@Project.Slug">
-    @if (Project.Thumbnail is { } thumbnail)
-    {
-        <img class="project-thumbnail" src="@thumbnail" alt="" loading="lazy" />
-    }
-    else
-    {
-        <div class="project-thumbnail project-placeholder" aria-hidden="true"></div>
-    }
+<a class="project-card @(Project.Featured ? "project-card-featured hud-frame" : null)" href="/projects/@Project.Slug">
+    <div class="project-media">
+        @if (Project.Thumbnail is { } thumbnail)
+        {
+            <img class="project-thumbnail" src="@thumbnail" alt="" loading="lazy" />
+        }
+        else
+        {
+            <div class="project-thumbnail project-placeholder" aria-hidden="true"></div>
+        }
+    </div>
     <div class="project-card-content">
         @if (Project.Featured || Project.Draft)
         {
@@ -22,15 +24,17 @@
             </div>
         }
         <h2>@Project.Title</h2>
-        <p class="project-period">@Project.Period</p>
-        <p class="project-role">@Project.Role</p>
+        <div class="project-meta">
+            <p class="project-period">@Project.Period</p>
+            <p class="project-role">@Project.Role</p>
+        </div>
+        <p class="project-summary">@Project.Summary</p>
         <ul class="project-stack" aria-label="기술 스택">
             @foreach (var stack in Project.Stack)
             {
                 <li class="chip">@stack</li>
             }
         </ul>
-        <p class="project-summary">@Project.Summary</p>
     </div>
 </a>
 
