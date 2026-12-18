@@ -144,4 +144,20 @@ describe("procedural materials", () => {
       material.dispose();
     }
   });
+
+  it("enables bloom fallback defines when post-processing bloom is disabled and preserves corona scale", () => {
+    const star = createStarMaterial(visuals[0], false);
+    const corona = createCoronaMaterial(visuals[0], false);
+    const terranAir = createAtmosphereMaterial(visuals[0], false);
+    const gasAir = createAtmosphereMaterial(visuals[1], false);
+    try {
+      expect(star.defines).toEqual({ BLOOM_FALLBACK: "" });
+      expect(corona.defines).toEqual({ BLOOM_FALLBACK: "" });
+      expect(terranAir.defines).toEqual({ SCATTERING: "", BLOOM_FALLBACK: "" });
+      expect(gasAir.defines).toEqual({ BLOOM_FALLBACK: "" });
+      expect(corona.vertexShader).toContain("length(modelViewMatrix[0].xyz)");
+    } finally {
+      [star, corona, terranAir, gasAir].forEach((material) => material.dispose());
+    }
+  });
 });

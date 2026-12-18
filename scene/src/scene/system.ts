@@ -22,7 +22,7 @@ const CLOUD_HEIGHT = 1.02;
 // Mostly cool white stars, with a few warm, pink and teal ones for the dreamy palette.
 const STAR_TINTS = ["#e4ecff", "#e4ecff", "#e4ecff", "#b4cdff", "#b4cdff", "#ffe4c4", "#ffc8ea", "#bff7f0"].map((tint) => new Color(tint));
 
-export function createSystem(universe: UniverseDto, starCount = DESKTOP_STAR_COUNT, pixelRatio = 1) {
+export function createSystem(universe: UniverseDto, starCount = DESKTOP_STAR_COUNT, pixelRatio = 1, bloom = true) {
   const scene = new Scene();
   scene.background = new Color("#05070d");
   const clock = new OrbitClock();
@@ -49,7 +49,7 @@ export function createSystem(universe: UniverseDto, starCount = DESKTOP_STAR_COU
     const isStar = body.orbit === null;
     const geometry = new SphereGeometry(isStar ? STAR_RADIUS : PLANET_RADIUS, 48, 32);
     const material = isStar
-      ? createStarMaterial(body.visual)
+      ? createStarMaterial(body.visual, bloom)
       : createPlanetMaterial(body.visual);
     animatedMaterials.push(material);
     const mesh = new Mesh(geometry, material);
@@ -60,12 +60,12 @@ export function createSystem(universe: UniverseDto, starCount = DESKTOP_STAR_COU
     scene.add(mesh);
 
     if (isStar) {
-      const corona = createCoronaMaterial(body.visual);
+      const corona = createCoronaMaterial(body.visual, bloom);
       animatedMaterials.push(corona);
       // The glow fades out at twice the star's radius.
       mesh.add(new Mesh(new PlaneGeometry(STAR_RADIUS * 4, STAR_RADIUS * 4), corona));
     } else {
-      mesh.add(new Mesh(new SphereGeometry(PLANET_RADIUS * 1.08, 48, 32), createAtmosphereMaterial(body.visual)));
+      mesh.add(new Mesh(new SphereGeometry(PLANET_RADIUS * 1.08, 48, 32), createAtmosphereMaterial(body.visual, bloom)));
     }
     if (body.visual.surface === "terran") {
       // Shares the planet's frame and time, so the ground draws shadows of the same clouds.

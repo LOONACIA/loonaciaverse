@@ -278,4 +278,15 @@ describe("createSystem", () => {
     expect(planetA.position.z).toBeCloseTo(desktopPos.z);
     expect(system.radius).toBeCloseTo(desktopRadius);
   });
+
+  it("enables shader bloom fallback on star, corona and atmospheres when bloom is off", () => {
+    const system = createSystem(universe, undefined, undefined, false);
+    systems.push(system);
+    const [planetA, star] = system.bodies;
+    const corona = star.children[0] as Mesh<PlaneGeometry, ShaderMaterial>;
+    const atmosphere = planetA.children[0] as Mesh<SphereGeometry, ShaderMaterial>;
+    expect((star.material as ShaderMaterial).defines).toEqual({ BLOOM_FALLBACK: "" });
+    expect(corona.material.defines).toEqual({ BLOOM_FALLBACK: "" });
+    expect(atmosphere.material.defines).toEqual({ BLOOM_FALLBACK: "" });
+  });
 });

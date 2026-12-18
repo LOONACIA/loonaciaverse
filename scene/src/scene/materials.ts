@@ -345,10 +345,10 @@ export function createCloudMaterial(visual: Visual): ShaderMaterial {
   });
 }
 
-export function createAtmosphereMaterial(visual: Visual): ShaderMaterial {
+export function createAtmosphereMaterial(visual: Visual, bloom = true): ShaderMaterial {
   return new ShaderMaterial({
     name: "atmosphere",
-    defines: airDefines(visual),
+    defines: { ...airDefines(visual), ...(bloom ? {} : { BLOOM_FALLBACK: "" }) },
     uniforms: {
       uAtmosphereColor: { value: new Color(visual.atmosphereColor) },
       uGlowIntensity: { value: visual.glowIntensity },
@@ -372,7 +372,11 @@ export function createAtmosphereMaterial(visual: Visual): ShaderMaterial {
           // The halo turns warm where it crosses the terminator.
           color = mix(color, vec3(1.0, 0.45, 0.3), exp(-pow((facing + 0.05) / 0.2, 2.0)) * 0.8);
         #endif
-        gl_FragColor = vec4(color, halo * uGlowIntensity * (0.3 + 1.7 * lit));
+        float alpha = halo * uGlowIntensity * (0.3 + 1.7 * lit);
+        #ifdef BLOOM_FALLBACK
+          alpha *= 1.35;
+        #endif
+        gl_FragColor = vec4(color, alpha);
         ${outputColor}
       }
     `,
@@ -440,9 +444,10 @@ export function createPlanetRingMaterial(visual: Visual): ShaderMaterial {
   });
 }
 
-export function createStarMaterial(visual: Visual): ShaderMaterial {
+export function createStarMaterial(visual: Visual, bloom = true): ShaderMaterial {
   return new ShaderMaterial({
     name: "star",
+    defines: bloom ? {} : { BLOOM_FALLBACK: "" },
     uniforms: {
       uBaseColor: { value: new Color(visual.baseColor) },
       uAtmosphereColor: { value: new Color(visual.atmosphereColor) },
@@ -472,7 +477,11 @@ export function createStarMaterial(visual: Visual): ShaderMaterial {
         float granules = 1.0 - smoothstep(0.0, 0.8, cellular(direction * uNoiseScale * 6.0 + vec3(warp, 0.0)).x);
         float spots = smoothstep(0.68, 0.75, fbm(direction * uNoiseScale * 0.5 + vec3(11.0, uTime * 0.004, 0.0)));
         float heat = clamp(0.2 + 0.75 * plasma + 0.15 * granules, 0.0, 1.0) * (1.0 - 0.7 * spots);
-        vec3 color = mix(uAtmosphereColor * 0.75, uBaseColor, heat) * heat * mix(0.35, 1.0, pow(facing, 0.6));
+        #ifdef BLOOM_FALLBACK
+          vec3 color = mix(uAtmosphereColor * 0.85, uBaseColor, heat) * heat * mix(0.5, 1.0, pow(facing, 0.5)) * 1.15;
+        #else
+          vec3 color = mix(uAtmosphereColor * 0.75, uBaseColor, heat) * heat * mix(0.35, 1.0, pow(facing, 0.6));
+        #endif
         gl_FragColor = vec4(color * (1.0 + uGlowIntensity * 0.05), 1.0);
         ${outputColor}
       }
@@ -480,26 +489,28 @@ export function createStarMaterial(visual: Visual): ShaderMaterial {
   });
 }
 
-export function createCoronaMaterial(visual: Visual): ShaderMaterial {
+export function createCoronaMaterial(visual: Visual, bloom = true): ShaderMaterial {
   return new ShaderMaterial({
     name: "corona",
+    defines: bloom ? {} : { BLOOM_FALLBACK: "" },
     uniforms: {
       uAtmosphereColor: { value: new Color(visual.atmosphereColor) },
       uGlowIntensity: { value: visual.glowIntensity },
       uTime: { value: 0 },
     },
-    // Offset the star center in view space so its child plane always faces the camera.
+    // Offset the star center in view space (preserving parent scale) so its child plane always faces the camera.
     vertexShader: /* glsl */ `
       varying vec2 vUv;
       void main() {
         vUv = uv;
         vec4 center = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-        center.xy += position.xy;
+        float scale = length(modelViewMatrix[0].xyz);
+        center.xy += position.xy * scale;
         gl_Position = projectionMatrix * center;
       }
     `,
     // Slowly shifting streamers modulate a radial falloff that reaches zero before the billboard edges;
-    // the outer fringe leans pink.
+    // the outer fringe leans pink. Without post-processing bloom, an extra soft halo compensates.
     fragmentShader: /* glsl */ `
       uniform vec3 uAtmosphereColor;
       uniform float uGlowIntensity;
@@ -513,6 +524,11 @@ export function createCoronaMaterial(visual: Visual): ShaderMaterial {
         float streamers = fbm(vec3(cos(angle) * 2.5, sin(angle) * 2.5, uTime * 0.05 - radius * 0.8));
         float falloff = max(1.0 - radius, 0.0);
         float glow = pow(falloff, 3.0) * (0.7 + 0.7 * streamers) + pow(falloff, 1.6) * streamers * 0.12;
+        #ifdef BLOOM_FALLBACK
+          float edge = smoothstep(1.0, 0.45, radius);
+          float bloomHalo = pow(falloff, 1.8) * 0.42 + exp(-max(radius - 0.48, 0.0) * 6.5) * edge * 0.55;
+          glow = glow * 1.45 + bloomHalo;
+        #endif
         vec3 color = mix(uAtmosphereColor, vec3(1.0, 0.6, 0.8), smoothstep(0.25, 0.8, radius) * 0.45);
         gl_FragColor = vec4(color, glow * uGlowIntensity * 0.55);
         ${outputColor}

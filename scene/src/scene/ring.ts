@@ -83,9 +83,10 @@ function createOrbitTrail(color: string) {
   return mesh;
 }
 
-export function createFocusRing(color: string) {
+export function createFocusRing(color: string, bloom = true) {
   const material = new ShaderMaterial({
     name: "focus-ring",
+    defines: bloom ? {} : { BLOOM_FALLBACK: "" },
     uniforms: { uColor: { value: new Color(color) }, uOpacity: { value: 0 }, uSpin: { value: 0 } },
     vertexShader: /* glsl */ `
       varying vec2 vPosition;
@@ -129,7 +130,11 @@ export function createFocusRing(color: string) {
         float outerRail = rail(radius, 1.58, 0.003) * 0.35;
         // Four short brackets along the outer rail.
         float brackets = rail(radius, 1.58, 0.012) * arcs(turn + 0.06, 4.0, 0.05) * 0.9;
-        float halo = exp(-abs(radius - 1.33) * 9.0) * 0.07;
+        #ifdef BLOOM_FALLBACK
+          float halo = exp(-abs(radius - 1.33) * 7.5) * 0.16;
+        #else
+          float halo = exp(-abs(radius - 1.33) * 9.0) * 0.07;
+        #endif
 
         float alpha = max(max(max(innerDashes, mainBand), max(ticks, outerRail)), brackets) + halo;
         gl_FragColor = vec4(uColor, alpha * uOpacity);

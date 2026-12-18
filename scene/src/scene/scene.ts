@@ -184,7 +184,7 @@ export function init(container: HTMLElement, universe: UniverseDto, callbacks: D
   }
 
   const quality = getQuality({ devicePixelRatio: window.devicePixelRatio, coarsePointer: window.matchMedia("(pointer: coarse)").matches, viewportWidth: container.clientWidth });
-  const system = createSystem(universe, quality.starCount, quality.pixelRatio);
+  const system = createSystem(universe, quality.starCount, quality.pixelRatio, quality.bloom);
   const labelRenderer = new CSS2DRenderer();
   labelRenderer.domElement.className = "scene-label-layer";
   Object.assign(labelRenderer.domElement.style, { position: "absolute", inset: "0", pointerEvents: "none", zIndex: "0" });
@@ -194,7 +194,7 @@ export function init(container: HTMLElement, universe: UniverseDto, callbacks: D
   const hudColor = rootStyle.getPropertyValue("--color-hud").trim() || "#5fd4ff";
   const lockedColor = rootStyle.getPropertyValue("--color-locked").trim() || "#ffb347";
   const lockedIds = new Set(universe.bodies.filter((body) => body.locked).map((body) => body.id));
-  const ring = createFocusRing(hudColor);
+  const ring = createFocusRing(hudColor, quality.bloom);
   system.scene.add(ring.mesh, ring.orbit);
   const camera = new PerspectiveCamera(45, 1, 0.1, 1000);
   renderer.setPixelRatio(quality.pixelRatio);
