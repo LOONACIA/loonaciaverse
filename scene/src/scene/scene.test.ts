@@ -7,6 +7,7 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { focusPose, overviewPose } from "./camera";
 import * as picking from "./pick";
 import { clearFocus, dispose, focus, highlight, init, warp } from "./scene";
+import { PORTRAIT_ORBIT_SCALE, PORTRAIT_PLANET_SCALE } from "./system";
 import type { DotNetCallbacks, UniverseDto } from "./types";
 import { WARP_DURATION_MS } from "./warp";
 
@@ -143,7 +144,7 @@ describe("scene lifecycle", () => {
     expect(camera.aspect).toBe(0.5);
     expect(active.setSize).toHaveBeenLastCalledWith(400, 800);
     const horizontalHalfFov = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect);
-    expect(camera.position.length() * Math.sin(horizontalHalfFov)).toBeGreaterThan(17.35);
+    expect(camera.position.length() * Math.sin(horizontalHalfFov)).toBeGreaterThan(16 * PORTRAIT_ORBIT_SCALE + 1.35 * PORTRAIT_PLANET_SCALE);
     expect(callbacks.invokeMethodAsync).not.toHaveBeenCalled();
   });
 
@@ -272,10 +273,10 @@ describe("scene focus and input", () => {
     expect(camera.position.toArray()).toEqual(Object.values(focusPose(body.position, radius, 1.5).position));
     Object.defineProperty(container, "clientWidth", { value: 400 });
     resize([], {} as ResizeObserver);
-    expect(camera.position.toArray()).toEqual(Object.values(focusPose(body.position, radius, 0.5).position));
+    expect(camera.position.toArray()).toEqual(Object.values(focusPose(body.position, radius * PORTRAIT_PLANET_SCALE, 0.5).position));
     clearFocus();
     tick(1400);
-    const overview = overviewPose(17.35, 0.5);
+    const overview = overviewPose(16 * PORTRAIT_ORBIT_SCALE + 1.35 * PORTRAIT_PLANET_SCALE, 0.5);
     expect(camera.position.toArray()).not.toEqual(Object.values(overview.position));
     tick(1800);
     expect(camera.position.toArray()).toEqual(Object.values(overview.position));
@@ -423,16 +424,18 @@ describe("portrait touch picking", () => {
     const clientX = bounds.left + (1 + projected.x) * bounds.width / 2;
     const clientY = bounds.top + (1 - projected.y) * bounds.height / 2;
     const distance = camera.position.distanceTo(body.position);
-    const radius = picking.screenRadius(body.geometry.parameters.radius, distance, camera.fov, bounds.height);
+    const radius = picking.screenRadius(body.geometry.parameters.radius * body.scale.x, distance, camera.fov, bounds.height);
     expect(radius).toBeLessThan(24);
-    expect(radius + 6).toBeLessThan(24);
+    const nearOffset = (radius + 24) / 2;
+    expect(nearOffset).toBeGreaterThan(radius);
+    expect(nearOffset).toBeLessThan(24);
 
-    function click(pointerType: string, offset = radius + 6) {
+    function click(pointerType: string, offset = nearOffset) {
       const position = { clientX: clientX - offset, clientY };
       canvas.dispatchEvent(new PointerEvent("pointerdown", { ...position, pointerType }));
       canvas.dispatchEvent(new MouseEvent("click", position));
     }
-    return { click, canvas, near: { clientX: clientX - (radius + 6), clientY } };
+    return { click, canvas, near: { clientX: clientX - nearOffset, clientY } };
   }
 
   it("uses a direct touch hit without searching for nearby targets", () => {

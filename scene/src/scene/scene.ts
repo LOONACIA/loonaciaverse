@@ -67,7 +67,7 @@ function applyPose(camera: PerspectiveCamera, pose: Pose): void {
 
 function bodyPose(current: SceneState, bodyId: string): Pose | null {
   const body = current.system.bodies.find((mesh) => mesh.userData.bodyId === bodyId);
-  return body ? focusPose(body.position, body.geometry.parameters.radius, current.camera.aspect) : null;
+  return body ? focusPose(body.position, body.geometry.parameters.radius * body.scale.x, current.camera.aspect) : null;
 }
 
 function updateDecorations(current: SceneState, deltaSeconds = 0): void {
@@ -214,6 +214,9 @@ export function init(container: HTMLElement, universe: UniverseDto, callbacks: D
     composer?.setSize(width, height);
     labelRenderer.setSize(width, height);
     camera.aspect = width / height;
+    if (!current.warp) {
+      system.setPortrait(camera.aspect <= 1);
+    }
     const overview = overviewPose(system.radius, camera.aspect);
     if (!current.warp) {
       const pose = current.focusedId === null ? overview : bodyPose(current, current.focusedId)!;
@@ -277,7 +280,7 @@ export function init(container: HTMLElement, universe: UniverseDto, callbacks: D
         id: body.userData.bodyId,
         x: bounds.left + (projected.x + 1) * bounds.width / 2,
         y: bounds.top + (1 - projected.y) * bounds.height / 2,
-        radius: screenRadius(body.geometry.parameters.radius, distance, camera.fov, bounds.height),
+        radius: screenRadius(body.geometry.parameters.radius * body.scale.x, distance, camera.fov, bounds.height),
       });
     }
     return pickNearestTarget(targets, event.clientX, event.clientY, TOUCH_MIN_RADIUS_PX);

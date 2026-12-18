@@ -939,6 +939,37 @@ public class StarSystemTests
         module.VerifyNotInvoke("highlight");
     }
 
+    [Fact]
+    public void HudNavigationButtonsAndHorizontalSwipesCycleFocusedBodiesWithReplace()
+    {
+        using var context = new BunitContext();
+        SetupScene(context);
+        var navigation = Navigation(context);
+        navigation.NavigateTo("/?focus=projects");
+        var component = context.Render<StarSystem>(parameters => parameters.Add(p => p.Universe, TestContent.Universe()));
+
+        component.Find("button.hud-next").Click();
+        Assert.Equal("/?focus=blog", navigation.History.First().Uri);
+        Assert.True(navigation.History.First().Options.ReplaceHistoryEntry);
+
+        component.Find("button.hud-prev").Click();
+        Assert.Equal("/?focus=projects", navigation.History.First().Uri);
+
+        // Horizontal swipe left advances to next body; vertical gesture is ignored.
+        var root = component.Find(".star-system");
+        root.TouchStart(new TouchEventArgs { Touches = [new TouchPoint { ClientX = 240, ClientY = 200 }] });
+        root.TouchEnd(new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 230, ClientY = 120 }] });
+        Assert.Equal("/?focus=projects", navigation.History.First().Uri);
+
+        root.TouchStart(new TouchEventArgs { Touches = [new TouchPoint { ClientX = 240, ClientY = 200 }] });
+        root.TouchEnd(new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 160, ClientY = 205 }] });
+        Assert.Equal("/?focus=blog", navigation.History.First().Uri);
+
+        root.TouchStart(new TouchEventArgs { Touches = [new TouchPoint { ClientX = 160, ClientY = 200 }] });
+        root.TouchEnd(new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 240, ClientY = 195 }] });
+        Assert.Equal("/?focus=projects", navigation.History.First().Uri);
+    }
+
     private static (IRenderedComponent<StarSystem> Component, IElement Root) RenderWithRootSnapshot(BunitContext context, BunitJSModuleInterop module)
     {
         var init = module.Setup<bool>("init", _ => true);

@@ -165,7 +165,7 @@ export function createFocusRing(color: string) {
       focusedBody = body;
       if (body) {
         mesh.position.copy(body.position);
-        mesh.scale.setScalar(body.geometry.parameters.radius);
+        mesh.scale.setScalar(body.geometry.parameters.radius * body.scale.x);
         // The star sits at the origin and has no orbit.
         orbitUniforms.uRadius.value = Math.hypot(body.position.x, body.position.z);
         orbit.scale.setScalar(Math.max(orbitUniforms.uRadius.value, 1e-3));
@@ -181,6 +181,9 @@ export function createFocusRing(color: string) {
       mesh.visible = material.uniforms.uOpacity.value > 0;
       if (focusedBody) {
         mesh.position.copy(focusedBody.position);
+        mesh.scale.setScalar(focusedBody.geometry.parameters.radius * focusedBody.scale.x);
+        orbitUniforms.uRadius.value = Math.hypot(focusedBody.position.x, focusedBody.position.z);
+        orbit.scale.setScalar(Math.max(orbitUniforms.uRadius.value, 1e-3));
         // Ring-local Y is world -Z after lying the ring flat.
         orbitUniforms.uPlanetAngle.value = Math.atan2(-focusedBody.position.z, focusedBody.position.x);
         orbitUniforms.uReveal.value = revealOrbit(orbitUniforms.uReveal.value, deltaSeconds);

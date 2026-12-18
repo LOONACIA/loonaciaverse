@@ -11,6 +11,9 @@ import type { UniverseDto } from "./types";
 
 const STAR_RADIUS = 3;
 const PLANET_RADIUS = 1.35;
+export const PORTRAIT_ORBIT_SCALE = 0.82;
+export const PORTRAIT_STAR_SCALE = 1.2;
+export const PORTRAIT_PLANET_SCALE = 1.4;
 const SPIN_RADIANS_PER_SECOND = 0.12;
 // Gas giants lean, so the fixed camera sees their equatorial ring as a tilted ellipse.
 const RINGED_AXIAL_TILT = 0.4;
@@ -26,6 +29,22 @@ export function createSystem(universe: UniverseDto, starCount = DESKTOP_STAR_COU
   const animatedMaterials: ShaderMaterial[] = [];
   const pickables: Mesh[] = [];
   let elapsedSeconds = 0;
+  let portrait = false;
+  const orbitScale = () => (portrait ? PORTRAIT_ORBIT_SCALE : 1);
+  const bodyScale = (isStar: boolean) => (portrait ? (isStar ? PORTRAIT_STAR_SCALE : PORTRAIT_PLANET_SCALE) : 1);
+  const computeRadius = () => {
+    const starSize = STAR_RADIUS * bodyScale(true);
+    const planetSize = PLANET_RADIUS * bodyScale(false);
+    const scale = orbitScale();
+    return Math.max(starSize, ...universe.bodies.map((body) => body.orbit === null ? starSize : body.orbit.radius * scale + planetSize));
+  };
+  const syncPositions = () => {
+    const scale = orbitScale();
+    bodies.forEach((mesh, index) => {
+      const position = orbitPosition(universe.bodies[index].orbit, clock.seconds);
+      mesh.position.set(position.x * scale, 0, position.z * scale);
+    });
+  };
   const bodies = universe.bodies.map((body) => {
     const isStar = body.orbit === null;
     const geometry = new SphereGeometry(isStar ? STAR_RADIUS : PLANET_RADIUS, 48, 32);
@@ -70,10 +89,10 @@ export function createSystem(universe: UniverseDto, starCount = DESKTOP_STAR_COU
   });
 
   // Include each body's size when framing the entire orbit, even at its nearest edge.
-  const radius = Math.max(STAR_RADIUS, ...universe.bodies.map((body) => body.orbit === null ? STAR_RADIUS : body.orbit.radius + PLANET_RADIUS));
+  const baseRadius = computeRadius();
   const nebulaMaterial = createNebulaMaterial();
   // Dense enough for the per-vertex warp to interpolate smoothly.
-  const nebula = new Mesh(new SphereGeometry(radius * 14, 128, 64), nebulaMaterial);
+  const nebula = new Mesh(new SphereGeometry(baseRadius * 14, 128, 64), nebulaMaterial);
   nebula.renderOrder = -1;
   scene.add(nebula);
   animatedMaterials.push(nebulaMaterial);
@@ -86,7 +105,7 @@ export function createSystem(universe: UniverseDto, starCount = DESKTOP_STAR_COU
     const azimuth = Math.random() * Math.PI * 2;
     const y = Math.random() * 2 - 1;
     const horizontal = Math.sqrt(1 - y * y);
-    const distance = radius * (8 + Math.random() * 4);
+    const distance = baseRadius * (8 + Math.random() * 4);
     positions.set([Math.cos(azimuth) * horizontal * distance, y * distance, Math.sin(azimuth) * horizontal * distance], index * 3);
     // Cubing skews the field toward faint stars, leaving a few large bright ones.
     const magnitude = Math.random() ** 3;
@@ -104,7 +123,7 @@ export function createSystem(universe: UniverseDto, starCount = DESKTOP_STAR_COU
   animatedMaterials.push(starMaterial);
   scene.add(new Points(starGeometry, starMaterial));
   // Between the inner and outer star shells.
-  const meteor = createMeteor(radius * 9);
+  const meteor = createMeteor(baseRadius * 9);
   scene.add(meteor.mesh);
 
   // Each streak starts at an existing star and extends along the travel direction.
@@ -121,12 +140,22 @@ export function createSystem(universe: UniverseDto, starCount = DESKTOP_STAR_COU
     scene,
     bodies,
     pickables,
-    radius,
+    get radius(): number {
+      return computeRadius();
+    },
+    setPortrait(enabled: boolean): void {
+      if (portrait === enabled) return;
+      portrait = enabled;
+      bodies.forEach((mesh, index) => {
+        mesh.scale.setScalar(bodyScale(universe.bodies[index].orbit === null));
+      });
+      syncPositions();
+    },
     setWarpStreak(direction: Vector3, amount: number): void {
       streaks.visible = amount > 0;
       streakMaterial.opacity = amount;
       starMaterial.uniforms.uOpacity.value = 1 - amount;
-      const length = radius * 6 * amount;
+      const length = baseRadius * 6 * amount;
       for (let index = 0; index < starCount; index++) {
         const offset = index * 3;
         const x = positions[offset], y = positions[offset + 1], z = positions[offset + 2];
@@ -140,13 +169,12 @@ export function createSystem(universe: UniverseDto, starCount = DESKTOP_STAR_COU
       elapsedSeconds += deltaSeconds;
       animatedMaterials.forEach((material) => { material.uniforms.uTime.value = elapsedSeconds; });
       meteor.update(deltaSeconds);
-      bodies.forEach((mesh, index) => {
-        const position = orbitPosition(universe.bodies[index].orbit, clock.seconds);
-        mesh.position.set(position.x, 0, position.z);
-        if (!paused) {
+      syncPositions();
+      if (!paused) {
+        bodies.forEach((mesh) => {
           mesh.rotation.y += deltaSeconds * SPIN_RADIANS_PER_SECOND;
-        }
-      });
+        });
+      }
     },
     dispose(): void {
       // Traverse children too: atmosphere shells and the corona own GPU resources.

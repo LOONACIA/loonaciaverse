@@ -2,7 +2,7 @@
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
 
-<div class="star-system @(state == SceneState.Unavailable ? "list-fallback" : "")" tabindex="-1" @onkeydown="OnKeyDownAsync" @ref="root">
+<div class="star-system @(state == SceneState.Unavailable ? "list-fallback" : "")" tabindex="-1" @onkeydown="OnKeyDownAsync" @ontouchstart="OnTouchStart" @ontouchend="OnTouchEndAsync" @ref="root">
     @if (state != SceneState.Unavailable)
     {
         <div class="scene-host" @ref="host"></div>
@@ -37,7 +37,7 @@
             </nav>
             @if (FocusedBody is { } focusedBody)
             {
-                <HudPanel Body="focusedBody" Stats="Universe.Stats" OnClose="CloseAsync" OnTravel="TravelAsync" @ref="hudPanel" />
+                <HudPanel Body="focusedBody" Stats="Universe.Stats" OnClose="CloseAsync" OnTravel="TravelAsync" OnPrevious="() => CycleBodyAsync(-1)" OnNext="() => CycleBodyAsync(1)" @ref="hudPanel" />
             }
         }
     </div>
@@ -62,6 +62,8 @@
     // These track scene commands only; the selected body is always read from the URL.
     private bool hasAppliedFocus;
     private string? appliedFocusId;
+    private double? touchStartX;
+    private double? touchStartY;
 
     private bool IsHome => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Length == 0;
     private string? FocusId => System.Web.HttpUtility.ParseQueryString(new Uri(Navigation.Uri).Query)["focus"];
@@ -194,7 +196,7 @@
 
     private Task OnKeyDownAsync(KeyboardEventArgs args)
     {
-        if (disposed || !IsHome || state != SceneState.Ready || FocusedBody is not { } body)
+        if (disposed || !IsHome || state != SceneState.Ready || FocusedBody is null)
         {
             return Task.CompletedTask;
         }
@@ -206,10 +208,53 @@
 
         if (args.Key is "ArrowLeft" or "ArrowRight")
         {
-            var bodies = Universe.Bodies.ToList();
-            var index = bodies.IndexOf(body);
-            var offset = args.Key == "ArrowLeft" ? -1 : 1;
-            return OnBodyClickedAsync(bodies[(index + offset + bodies.Count) % bodies.Count].Id);
+            return CycleBodyAsync(args.Key == "ArrowLeft" ? -1 : 1);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private Task CycleBodyAsync(int offset)
+    {
+        if (disposed || !IsHome || state != SceneState.Ready || FocusedBody is not { } body)
+        {
+            return Task.CompletedTask;
+        }
+
+        var bodies = Universe.Bodies.ToList();
+        var index = bodies.IndexOf(body);
+        return OnBodyClickedAsync(bodies[(index + offset + bodies.Count) % bodies.Count].Id);
+    }
+
+    private void OnTouchStart(TouchEventArgs args)
+    {
+        if (disposed || !IsHome || state != SceneState.Ready || FocusedBody is null || args.Touches.Length != 1)
+        {
+            touchStartX = null;
+            touchStartY = null;
+            return;
+        }
+
+        touchStartX = args.Touches[0].ClientX;
+        touchStartY = args.Touches[0].ClientY;
+    }
+
+    private Task OnTouchEndAsync(TouchEventArgs args)
+    {
+        var startX = touchStartX;
+        var startY = touchStartY;
+        touchStartX = null;
+        touchStartY = null;
+        if (startX is null || startY is null || args.ChangedTouches.Length != 1)
+        {
+            return Task.CompletedTask;
+        }
+
+        var dx = args.ChangedTouches[0].ClientX - startX.Value;
+        var dy = args.ChangedTouches[0].ClientY - startY.Value;
+        if (Math.Abs(dx) >= 48 && Math.Abs(dx) > Math.Abs(dy) * 1.5)
+        {
+            return CycleBodyAsync(dx < 0 ? 1 : -1);
         }
 
         return Task.CompletedTask;

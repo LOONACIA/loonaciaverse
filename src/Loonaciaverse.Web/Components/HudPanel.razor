@@ -1,4 +1,11 @@
 <section class="hud-panel hud-frame @(Body.Locked ? "hud-locked" : null)" aria-label="@($"{Body.Name} — {Body.Subtitle}")">
+    @if (OnPrevious.HasDelegate || OnNext.HasDelegate)
+    {
+        <div class="hud-nav">
+            <button class="hud-nav-button hud-prev" type="button" aria-label="이전 천체" @onclick="OnPrevious">‹</button>
+            <button class="hud-nav-button hud-next" type="button" aria-label="다음 천체" @onclick="OnNext">›</button>
+        </div>
+    }
     <BodyInfo Body="Body" Stats="Stats" @ref="bodyInfo" />
     <div class="hud-actions">
         <button class="hud-back" type="button" @onclick="OnClose">BACK</button>
@@ -22,6 +29,12 @@
 
     [Parameter]
     public EventCallback OnTravel { get; set; }
+
+    [Parameter]
+    public EventCallback OnPrevious { get; set; }
+
+    [Parameter]
+    public EventCallback OnNext { get; set; }
 
     private BodyInfo bodyInfo = default!;
 

@@ -119,4 +119,24 @@ public class HudPanelTests
 
         Assert.Equal(1, closeCount);
     }
+
+    [Fact]
+    public void NavigationButtonsRaisePreviousAndNextCallbacksWhenProvided()
+    {
+        using var context = new BunitContext();
+        var universe = TestContent.Universe();
+        var previousCount = 0;
+        var nextCount = 0;
+        var component = context.Render<HudPanel>(parameters => parameters
+            .Add(p => p.Body, universe.Bodies[2])
+            .Add(p => p.Stats, universe.Stats)
+            .Add(p => p.OnPrevious, () => previousCount++)
+            .Add(p => p.OnNext, () => nextCount++));
+
+        component.Find("button.hud-prev").Click();
+        component.Find("button.hud-next").Click();
+
+        Assert.Equal(1, previousCount);
+        Assert.Equal(1, nextCount);
+    }
 }

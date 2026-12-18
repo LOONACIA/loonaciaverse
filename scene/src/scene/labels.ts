@@ -44,7 +44,7 @@ export function createBodyLabel(body: Pick<BodyDto, "id" | "name" | "subtitle">,
       // Right-hand bodies put their label on the left to stay inside the viewport.
       const side = projected.copy(mesh.position).project(camera).x > 0.45 ? -1 : 1;
       object.center.set(side === 1 ? 0 : 1, 0.5);
-      offset.set(side * mesh.geometry.parameters.radius * 1.45, 0, 0).applyQuaternion(camera.quaternion);
+      offset.set(side * mesh.geometry.parameters.radius * mesh.scale.x * 1.45, 0, 0).applyQuaternion(camera.quaternion);
       object.position.copy(mesh.position).add(offset);
     },
     dispose(): void {

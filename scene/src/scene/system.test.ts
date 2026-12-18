@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Color, Light, LineSegments, Mesh, PlaneGeometry, Points, RingGeometry, ShaderMaterial, SphereGeometry, Vector3 } from "three";
 import type { BufferGeometry, Material } from "three";
-import { createSystem } from "./system";
+import { createSystem, PORTRAIT_ORBIT_SCALE, PORTRAIT_PLANET_SCALE, PORTRAIT_STAR_SCALE } from "./system";
 import type { UniverseDto } from "./types";
 
 // Deliberately use arbitrary IDs and put the star after a planet.
@@ -252,5 +252,30 @@ describe("createSystem", () => {
     bodies.forEach((mesh) => {
       expect(mesh.rotation.y).toBeGreaterThan(0);
     });
+  });
+
+  it("scales bodies up and compacts orbits in portrait mode and restores desktop scale on exit", () => {
+    const system = makeSystem();
+    const [planetA, star, planetB] = system.bodies;
+    const desktopRadius = system.radius;
+    const desktopPos = planetA.position.clone();
+
+    system.setPortrait(true);
+
+    expect(star.scale.x).toBeCloseTo(PORTRAIT_STAR_SCALE);
+    expect(planetA.scale.x).toBeCloseTo(PORTRAIT_PLANET_SCALE);
+    expect(planetB.scale.x).toBeCloseTo(PORTRAIT_PLANET_SCALE);
+    expect(planetA.position.x).toBeCloseTo(desktopPos.x * PORTRAIT_ORBIT_SCALE);
+    expect(planetA.position.z).toBeCloseTo(desktopPos.z * PORTRAIT_ORBIT_SCALE);
+    expect(system.radius).toBeCloseTo(16 * PORTRAIT_ORBIT_SCALE + 1.35 * PORTRAIT_PLANET_SCALE);
+    expect(system.radius).toBeLessThan(desktopRadius);
+
+    system.setPortrait(false);
+
+    expect(star.scale.x).toBe(1);
+    expect(planetA.scale.x).toBe(1);
+    expect(planetA.position.x).toBeCloseTo(desktopPos.x);
+    expect(planetA.position.z).toBeCloseTo(desktopPos.z);
+    expect(system.radius).toBeCloseTo(desktopRadius);
   });
 });
