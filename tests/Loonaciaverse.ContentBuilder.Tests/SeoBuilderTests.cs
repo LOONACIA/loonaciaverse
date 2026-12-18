@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
 using Loonaciaverse.Core.Content;
@@ -47,6 +48,21 @@ public class SeoBuilderTests
         Assert.Equal("csharp", Assert.Single(items[1].Elements("category")).Value);
         var posts = JsonSerializer.Deserialize<PostSummary[]>(File.ReadAllText(Path.Combine(options.OutputDir, "content", "posts.json")), ContentJson.Options)!;
         Assert.Equal(includeDrafts, posts.Any(post => post.Draft));
+    }
+
+    [Theory]
+    [InlineData("feed.xml")]
+    [InlineData("sitemap.xml")]
+    public void XmlOutputStartsWithDeclarationWithoutByteOrderMark(string fileName)
+    {
+        using var directory = new TemporaryDirectory();
+        var options = CreateOptions(directory);
+        WritePost(options, "post", "2026-01-01", "tags: [csharp]");
+
+        Assert.True(ContentBuildRunner.Run(options).Success);
+
+        var bytes = File.ReadAllBytes(Path.Combine(options.OutputDir, fileName));
+        Assert.StartsWith("<?xml version=\"1.0\" encoding=\"utf-8\"?>", Encoding.UTF8.GetString(bytes));
     }
 
     [Theory]

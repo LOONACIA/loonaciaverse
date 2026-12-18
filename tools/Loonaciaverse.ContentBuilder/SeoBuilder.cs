@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
+using System.Xml;
 using System.Xml.Linq;
 using Loonaciaverse.Core.Content;
 
@@ -45,10 +47,10 @@ public static class SeoBuilder
                 post.Tags.Select(tag => new XElement("category", tag))));
         }
 
-        new XDocument(new XElement("rss",
+        SaveXml(new XDocument(new XElement("rss",
             new XAttribute("version", "2.0"),
             new XAttribute(XNamespace.Xmlns + "atom", AtomNamespace),
-            channel)).Save(Path.Combine(outputDir, "feed.xml"));
+            channel)), Path.Combine(outputDir, "feed.xml"));
 
         var urls = new XElement(SitemapNamespace + "urlset");
         foreach (var route in new[] { "/", "/projects", "/blog", "/about" })
@@ -81,7 +83,7 @@ public static class SeoBuilder
             }
         }
 
-        new XDocument(urls).Save(Path.Combine(outputDir, "sitemap.xml"));
+        SaveXml(new XDocument(urls), Path.Combine(outputDir, "sitemap.xml"));
         File.WriteAllText(Path.Combine(outputDir, "robots.txt"), $"User-agent: *\nAllow: /\nSitemap: {baseUrl}/sitemap.xml\n");
     }
 
@@ -101,6 +103,13 @@ public static class SeoBuilder
         }
 
         return errors;
+    }
+
+    private static void SaveXml(XDocument document, string path)
+    {
+        // XDocument.Save writes a UTF-8 BOM by default; sitemap and feed consumers expect the XML declaration first.
+        using var writer = XmlWriter.Create(path, new XmlWriterSettings { Encoding = new UTF8Encoding(false), Indent = true });
+        document.Save(writer);
     }
 
     private static string FormatRssDate(DateOnly date)
