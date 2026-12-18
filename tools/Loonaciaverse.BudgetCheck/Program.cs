@@ -1,3 +1,10 @@
+// Checks that the home page's first-visit transfer size (Brotli, .NET runtime included) stays within budget.
+// CI runs it after the Release publish and before deploying.
+//
+// Usage: dotnet run --project tools/Loonaciaverse.BudgetCheck -- <published-wwwroot>
+// Exit codes: 0 within budget, 1 over budget, missing assets or unreadable output, 2 bad arguments.
+// Delete artifacts/publish before publishing locally: leftover fingerprinted files inflate the total.
+
 using System.Text.Json;
 
 namespace Loonaciaverse.BudgetCheck;

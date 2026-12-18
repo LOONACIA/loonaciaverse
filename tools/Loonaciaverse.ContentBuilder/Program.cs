@@ -1,3 +1,10 @@
+// Converts content/ (Markdown, YAML) into wwwroot/content/*.json, feed.xml, sitemap.xml and robots.txt.
+// The Web project's MSBuild target runs it before every build, so it is rarely run by hand.
+// Markdig and YamlDotNet live here only, to keep them out of the WASM bundle.
+//
+// Usage: dotnet run --project tools/Loonaciaverse.ContentBuilder -- --content <dir> --output <dir> [--include-drafts]
+// Exit codes: 0 success, 1 content errors (invalid front matter, duplicate slugs, ...), 2 bad arguments.
+
 namespace Loonaciaverse.ContentBuilder;
 
 public static class Program
