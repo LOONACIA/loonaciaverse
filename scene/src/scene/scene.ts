@@ -39,6 +39,9 @@ interface SceneState {
   labelRenderer: CSS2DRenderer;
   labels: ReturnType<typeof createBodyLabel>[];
   ring: ReturnType<typeof createFocusRing>;
+  hudColor: string;
+  lockedColor: string;
+  lockedIds: Set<string>;
   originalContainerPosition: string | null;
   system: ReturnType<typeof createSystem>;
   callbacks: DotNetCallbacks;
@@ -83,7 +86,8 @@ export function focus(bodyId: string, immediate: boolean): void {
   const pose = bodyPose(state, bodyId);
   if (!pose) return;
   state.focusedId = bodyId;
-  state.ring.focus(state.system.bodies.find((mesh) => mesh.userData.bodyId === bodyId)!, immediate);
+  const ringColor = state.lockedIds.has(bodyId) ? state.lockedColor : state.hudColor;
+  state.ring.focus(state.system.bodies.find((mesh) => mesh.userData.bodyId === bodyId)!, immediate, ringColor);
   state.tween.retarget(pose, immediate ? 0 : 0.8);
   applyPose(state.camera, state.tween.current);
   updateDecorations(state);
@@ -186,7 +190,10 @@ export function init(container: HTMLElement, universe: UniverseDto, callbacks: D
   Object.assign(labelRenderer.domElement.style, { position: "absolute", inset: "0", pointerEvents: "none", zIndex: "0" });
   const originalContainerPosition = getComputedStyle(container).position === "static" ? container.style.position : null;
   if (originalContainerPosition !== null) container.style.position = "relative";
-  const hudColor = getComputedStyle(document.documentElement).getPropertyValue("--color-hud").trim() || "#5fd4ff";
+  const rootStyle = getComputedStyle(document.documentElement);
+  const hudColor = rootStyle.getPropertyValue("--color-hud").trim() || "#5fd4ff";
+  const lockedColor = rootStyle.getPropertyValue("--color-locked").trim() || "#ffb347";
+  const lockedIds = new Set(universe.bodies.filter((body) => body.locked).map((body) => body.id));
   const ring = createFocusRing(hudColor);
   system.scene.add(ring.mesh, ring.orbit);
   const camera = new PerspectiveCamera(45, 1, 0.1, 1000);
@@ -323,7 +330,7 @@ export function init(container: HTMLElement, universe: UniverseDto, callbacks: D
   const initialPose = overviewPose(system.radius, 1);
   const current: SceneState = {
     container, renderer, composer, quality,
-    labelRenderer, labels, ring, originalContainerPosition, system, callbacks, camera, tween: new CameraTween(initialPose, initialPose, 0),
+    labelRenderer, labels, ring, hudColor, lockedColor, lockedIds, originalContainerPosition, system, callbacks, camera, tween: new CameraTween(initialPose, initialPose, 0),
     focusedId: null, hoveredId: null, highlightedId: null, removePointerListeners,
     observer, onVisibilityChange, frameId: null, lastTimestamp: null, warp: null,
   };

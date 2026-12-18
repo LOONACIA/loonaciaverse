@@ -135,15 +135,17 @@ export function createSystem(universe: UniverseDto, starCount = DESKTOP_STAR_COU
       }
       streakPositions.needsUpdate = true;
     },
-    update(deltaSeconds: number, orbitsPaused = false): void {
-      clock.advance(deltaSeconds, orbitsPaused);
+    update(deltaSeconds: number, paused = false): void {
+      clock.advance(deltaSeconds, paused);
       elapsedSeconds += deltaSeconds;
       animatedMaterials.forEach((material) => { material.uniforms.uTime.value = elapsedSeconds; });
       meteor.update(deltaSeconds);
       bodies.forEach((mesh, index) => {
         const position = orbitPosition(universe.bodies[index].orbit, clock.seconds);
         mesh.position.set(position.x, 0, position.z);
-        mesh.rotation.y += deltaSeconds * SPIN_RADIANS_PER_SECOND;
+        if (!paused) {
+          mesh.rotation.y += deltaSeconds * SPIN_RADIANS_PER_SECOND;
+        }
       });
     },
     dispose(): void {

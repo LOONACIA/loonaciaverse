@@ -109,6 +109,9 @@ describe("focus orbit", () => {
 
     ring.focus(planet, true);
     expect(uniforms.uReveal.value).toBe(1);
+    ring.focus(planet, true, "#ffb347");
+    expect(ring.mesh.material.uniforms.uColor.value).toEqual(new Color("#ffb347"));
+    expect(uniforms.uColor.value).toEqual(new Color("#ffb347"));
     ring.update(0, true);
     expect(orbit.visible).toBe(false);
     ring.dispose();

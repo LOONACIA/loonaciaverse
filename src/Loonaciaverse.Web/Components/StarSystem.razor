@@ -14,10 +14,27 @@
         </header>
         @if (state == SceneState.Ready)
         {
-            @foreach (var body in Universe.Bodies)
-            {
-                <button class="visually-hidden" type="button" @key="body.Id" @onfocus="() => HighlightAsync(body.Id)" @onblur="() => HighlightAsync(null)" @onclick="() => OnBodyClickedAsync(body.Id)">@body.Name — @body.Subtitle</button>
-            }
+            <nav class="waypoint-bar" aria-label="천체 선택">
+                @foreach (var body in Universe.Bodies)
+                {
+                    <button class="waypoint-button @(body.Locked ? "waypoint-locked" : null) @(FocusedBody?.Id == body.Id ? "active" : null)"
+                            type="button"
+                            aria-label="@($"{body.Name} — {body.Subtitle}")"
+                            style="--waypoint-color: @(body.Locked ? "var(--color-locked)" : body.Visual.AtmosphereColor);"
+                            @key="body.Id"
+                            @onfocus="() => HighlightAsync(body.Id)"
+                            @onblur="() => HighlightAsync(null)"
+                            @onmouseenter="() => HighlightAsync(body.Id)"
+                            @onmouseleave="() => HighlightAsync(null)"
+                            @onclick="() => OnBodyClickedAsync(body.Id)">
+                        <span class="waypoint-dot" aria-hidden="true"></span>
+                        <span class="waypoint-text">
+                            <span class="waypoint-name">@body.Name</span>
+                            <span class="waypoint-subtitle">@body.Subtitle</span>
+                        </span>
+                    </button>
+                }
+            </nav>
             @if (FocusedBody is { } focusedBody)
             {
                 <HudPanel Body="focusedBody" Stats="Universe.Stats" OnClose="CloseAsync" OnTravel="TravelAsync" @ref="hudPanel" />

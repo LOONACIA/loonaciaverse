@@ -718,7 +718,7 @@ public class StarSystemTests
 
         Assert.Equal("/?focus=playground", Assert.Single(navigation.History).Uri);
         Assert.Equal("playground", component.FindComponent<HudPanel>().Instance.Body.Id);
-        Assert.Equal(4, component.FindAll(".hud-layer > button").Count);
+        Assert.Equal(4, component.FindAll(".waypoint-bar button").Count);
         module.VerifyNotInvoke("warp");
     }
 
@@ -737,18 +737,18 @@ public class StarSystemTests
     }
 
     [Fact]
-    public void ReadySceneRendersHiddenBodyButtonsInUniverseOrderWithAccessibleNames()
+    public void ReadySceneRendersWaypointButtonsInUniverseOrderWithAccessibleNames()
     {
         using var context = new BunitContext();
         SetupScene(context);
         var universe = TestContent.Universe();
         var component = context.Render<StarSystem>(parameters => parameters.Add(p => p.Universe, universe));
 
-        var buttons = component.FindAll(".hud-layer > button");
-        Assert.Equal(universe.Bodies.Select(body => $"{body.Name} — {body.Subtitle}"), buttons.Select(button => button.TextContent));
+        var buttons = component.FindAll(".waypoint-bar button");
+        Assert.Equal(universe.Bodies.Select(body => $"{body.Name} — {body.Subtitle}"), buttons.Select(button => button.GetAttribute("aria-label")));
         Assert.All(buttons, button =>
         {
-            Assert.Contains("visually-hidden", button.ClassList);
+            Assert.Contains("waypoint-button", button.ClassList);
             Assert.Equal("button", button.GetAttribute("type"));
             Assert.False(button.HasAttribute("disabled"));
             Assert.False(button.HasAttribute("tabindex"));
@@ -784,9 +784,9 @@ public class StarSystemTests
 
         for (var index = 0; index < universe.Bodies.Count; index++)
         {
-            component.FindAll(".hud-layer > button")[index].Focus();
+            component.FindAll(".waypoint-bar button")[index].Focus();
             Assert.Equal(new object?[] { universe.Bodies[index].Id }, module.Invocations.Last().Arguments);
-            component.FindAll(".hud-layer > button")[index].Blur();
+            component.FindAll(".waypoint-bar button")[index].Blur();
             Assert.Equal(new object?[] { null }, module.Invocations.Last().Arguments);
         }
 
@@ -803,7 +803,7 @@ public class StarSystemTests
         var navigation = Navigation(context);
         var component = context.Render<StarSystem>(parameters => parameters.Add(p => p.Universe, TestContent.Universe()));
 
-        component.FindAll(".hud-layer > button")[2].Click();
+        component.FindAll(".waypoint-bar button")[2].Click();
 
         var pushed = Assert.Single(navigation.History);
         Assert.Equal("/?focus=blog", pushed.Uri);
@@ -811,7 +811,7 @@ public class StarSystemTests
         var marker = pushed.Options.HistoryEntryState;
         Assert.False(string.IsNullOrEmpty(marker));
 
-        component.FindAll(".hud-layer > button")[3].Click();
+        component.FindAll(".waypoint-bar button")[3].Click();
 
         Assert.Equal("/?focus=playground", navigation.History.First().Uri);
         Assert.True(navigation.History.First().Options.ReplaceHistoryEntry);
@@ -835,7 +835,7 @@ public class StarSystemTests
         var (component, root) = RenderWithRootSnapshot(context, module);
         if (pushed)
         {
-            component.FindAll(".hud-layer > button")[2].Click();
+            component.FindAll(".waypoint-bar button")[2].Click();
         }
 
         // Dispatch on the heading to cover key events bubbling from the HUD.
@@ -876,7 +876,7 @@ public class StarSystemTests
         var component = context.Render<StarSystem>(parameters => parameters.Add(p => p.Universe, universe));
         if (pushed)
         {
-            component.FindAll(".hud-layer > button")[0].Click();
+            component.FindAll(".waypoint-bar button")[0].Click();
         }
         var marker = navigation.HistoryEntryState;
         var heading = (IElement)component.Find("h2").Clone();
@@ -946,7 +946,7 @@ public class StarSystemTests
         // bUnit clears its synthetic element-reference attributes on later renders, so preserve the initial DOM identity.
         var root = (IElement)component.Find(".star-system").Clone();
         init.SetResult(true);
-        component.WaitForAssertion(() => Assert.Equal(4, component.FindAll(".hud-layer > button").Count));
+        component.WaitForAssertion(() => Assert.Equal(4, component.FindAll(".waypoint-bar button").Count));
         return (component, root);
     }
 

@@ -238,16 +238,19 @@ describe("createSystem", () => {
     });
   });
 
-  it("pauses all orbits without stopping spin or jumping ahead on resume", () => {
+  it("pauses orbits and spin together without jumping ahead on resume", () => {
     const { bodies, update } = makeSystem();
     const initial = bodies.map((mesh) => mesh.position.clone());
     update(100, true);
     bodies.forEach((mesh, index) => {
       expect(mesh.position.equals(initial[index])).toBe(true);
-      expect(mesh.rotation.y).toBeGreaterThan(0);
+      expect(mesh.rotation.y).toBe(0);
     });
     update(20, false);
     expect(bodies[0].position.x).toBeCloseTo(8 * Math.cos(0.5 + Math.PI / 2));
     expect(bodies[0].position.z).toBeCloseTo(8 * Math.sin(0.5 + Math.PI / 2));
+    bodies.forEach((mesh) => {
+      expect(mesh.rotation.y).toBeGreaterThan(0);
+    });
   });
 });

@@ -336,12 +336,13 @@ describe("scene focus and input", () => {
     expect(active.domElement.style.cursor).toBe("pointer");
     tick(1000);
     expect(body.position.equals(initial)).toBe(true);
-    expect(body.rotation.y).toBeGreaterThan(0);
+    expect(body.rotation.y).toBe(0);
     expect(callbacks.invokeMethodAsync).not.toHaveBeenCalled();
     active.domElement.dispatchEvent(new PointerEvent("pointerleave"));
     expect(active.domElement.style.cursor).toBe("");
     tick(2000);
     expect(body.position.equals(initial)).toBe(false);
+    expect(body.rotation.y).toBeGreaterThan(0);
   });
 
   it("clicks and hovers a gas planet through its ring outside the sphere", () => {

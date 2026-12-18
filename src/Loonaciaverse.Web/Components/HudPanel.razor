@@ -1,4 +1,4 @@
-<section class="hud-panel hud-frame" aria-label="@($"{Body.Name} — {Body.Subtitle}")">
+<section class="hud-panel hud-frame @(Body.Locked ? "hud-locked" : null)" aria-label="@($"{Body.Name} — {Body.Subtitle}")">
     <BodyInfo Body="Body" Stats="Stats" @ref="bodyInfo" />
     <div class="hud-actions">
         <button class="hud-back" type="button" @onclick="OnClose">BACK</button>

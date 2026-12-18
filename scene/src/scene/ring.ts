@@ -153,7 +153,11 @@ export function createFocusRing(color: string) {
   return {
     mesh,
     orbit,
-    focus(body: Mesh<SphereGeometry> | null, immediate = false): void {
+    focus(body: Mesh<SphereGeometry> | null, immediate = false, color?: string): void {
+      if (color) {
+        material.uniforms.uColor.value.set(color);
+        orbitUniforms.uColor.value.set(color);
+      }
       if (body && body !== focusedBody) {
         material.uniforms.uOpacity.value = 0;
         orbitUniforms.uReveal.value = 0;
