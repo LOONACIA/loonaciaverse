@@ -1,8 +1,10 @@
 .toc {
     min-width: 0;
     padding: 1rem;
-    border: 1px solid var(--color-hud-dim);
+    border: 1px solid var(--color-border-subtle);
     background: var(--color-surface);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     font-family: var(--font-body);
 }
 
@@ -60,9 +62,9 @@ a:focus-visible {
     .toc-desktop {
         display: block;
         position: sticky;
-        top: 2rem;
+        top: 5.5rem;
         align-self: start;
-        max-height: calc(100dvh - 4rem);
+        max-height: calc(100dvh - 7rem);
         overflow-y: auto;
     }
 }

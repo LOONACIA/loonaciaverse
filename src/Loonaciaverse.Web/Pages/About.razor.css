@@ -26,7 +26,7 @@
 .comms {
     margin-top: 3rem;
     padding-top: 1.5rem;
-    border-top: 1px solid var(--color-hud-dim);
+    border-top: 1px solid var(--color-border-subtle);
 }
 
 .comms h2 {

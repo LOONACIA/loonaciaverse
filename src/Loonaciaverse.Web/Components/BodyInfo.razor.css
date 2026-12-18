@@ -70,11 +70,18 @@ dd {
     width: 2.75rem;
     height: 2.75rem;
     border: 1px solid var(--color-hud-dim);
+    background: var(--color-surface);
+    transition:
+        color var(--duration-ui) var(--ease-ui),
+        border-color var(--duration-ui) var(--ease-ui),
+        background-color var(--duration-ui) var(--ease-ui),
+        box-shadow var(--duration-ui) var(--ease-ui);
 }
 
 .body-comms a:hover {
     border-color: var(--color-hud);
-    background: var(--color-bg);
+    background: var(--color-hud-fill);
+    box-shadow: 0 0 0.75rem var(--color-hud-glow);
 }
 
 .body-comms svg {
@@ -88,17 +95,22 @@ dd {
     color: var(--color-text);
     font-family: var(--font-body);
     text-decoration: none;
+    transition:
+        border-color var(--duration-ui) var(--ease-ui),
+        background-color var(--duration-ui) var(--ease-ui),
+        box-shadow var(--duration-ui) var(--ease-ui);
 }
 
 .body-card:hover,
 .body-card:focus-visible {
     border-color: var(--color-hud);
+    background: var(--color-surface-elevated);
+    box-shadow: 0 0 1rem var(--color-hud-glow);
 }
 
 .body-card:hover h3,
 .body-card:focus-visible h3 {
     color: var(--color-hud);
-    text-decoration: underline;
 }
 
 .body-card img {

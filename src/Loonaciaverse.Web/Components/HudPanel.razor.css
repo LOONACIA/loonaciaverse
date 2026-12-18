@@ -17,6 +17,13 @@
     letter-spacing: 0.12em;
     cursor: pointer;
     pointer-events: auto;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition:
+        color var(--duration-ui) var(--ease-ui),
+        border-color var(--duration-ui) var(--ease-ui),
+        background-color var(--duration-ui) var(--ease-ui),
+        box-shadow var(--duration-ui) var(--ease-ui);
 }
 
 .hud-travel {
@@ -28,7 +35,7 @@
 
 .hud-back:hover {
     border-color: var(--color-hud);
-    background: var(--color-bg);
+    background: var(--color-surface-elevated);
 }
 
 .hud-travel:enabled {
@@ -37,6 +44,7 @@
 }
 
 .hud-travel:enabled:hover {
+    background: rgba(95, 212, 255, 0.18);
     box-shadow: 0 0 1rem var(--color-hud-dim);
 }
 
@@ -68,6 +76,9 @@
     .hud-panel.hud-frame {
         border: 0;
         background: none;
+        box-shadow: none;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
     }
 
     /* The body's name replaces the site title at the top center. */
@@ -183,6 +194,8 @@
 
     .hud-panel ::deep .body-card {
         background: var(--color-surface);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
         text-align: left;
     }
 

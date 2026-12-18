@@ -1,6 +1,6 @@
 .post-list-item {
     padding-block: 1.75rem;
-    border-bottom: 1px solid var(--color-hud-dim);
+    border-bottom: 1px solid var(--color-border-subtle);
     font-family: var(--font-body);
     overflow-wrap: anywhere;
 }

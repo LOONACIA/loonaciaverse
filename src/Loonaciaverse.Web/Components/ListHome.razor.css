@@ -12,7 +12,7 @@ article {
 footer {
     margin-top: 1.75rem;
     padding-top: 1.25rem;
-    border-top: 1px solid var(--color-hud-dim);
+    border-top: 1px solid var(--color-border-subtle);
 }
 
 .travel {
@@ -26,6 +26,10 @@ footer {
     text-align: center;
     text-decoration: none;
     letter-spacing: 0.12em;
+    transition:
+        border-color var(--duration-ui) var(--ease-ui),
+        background-color var(--duration-ui) var(--ease-ui),
+        box-shadow var(--duration-ui) var(--ease-ui);
 }
 
 a.travel {
@@ -34,6 +38,7 @@ a.travel {
 }
 
 a.travel:hover {
+    background: rgba(95, 212, 255, 0.18);
     box-shadow: 0 0 1rem var(--color-hud-dim);
 }
 

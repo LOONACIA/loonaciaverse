@@ -2,16 +2,24 @@
     display: flex;
     flex-direction: column;
     height: 100%;
-    border: 1px solid var(--color-hud-dim);
+    border: 1px solid var(--color-border-subtle);
     background: var(--color-surface);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     color: var(--color-text);
     font-family: var(--font-body);
     text-decoration: none;
     overflow-wrap: anywhere;
+    transition:
+        border-color var(--duration-ui) var(--ease-ui),
+        background-color var(--duration-ui) var(--ease-ui),
+        box-shadow var(--duration-ui) var(--ease-ui);
 }
 
 .project-card:hover {
     border-color: var(--color-hud);
+    background: var(--color-surface-elevated);
+    box-shadow: 0 0 1rem var(--color-hud-glow);
 }
 
 .project-card:hover h2,

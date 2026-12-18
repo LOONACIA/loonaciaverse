@@ -1,11 +1,27 @@
 .top-bar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 1.5rem;
-    padding: 1.25rem clamp(1rem, 4vw, 4rem);
-    border-bottom: 1px solid var(--color-hud-dim);
-    background: var(--color-surface);
+    padding: 1rem clamp(1rem, 4vw, 4rem);
+    border-bottom: 1px solid var(--color-border-subtle);
+    background: rgba(5, 7, 13, 0.78);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+
+.top-bar::after {
+    position: absolute;
+    right: 0;
+    bottom: -1px;
+    left: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--color-hud-dim) 25%, var(--color-hud-dim) 75%, transparent);
+    content: "";
+    pointer-events: none;
 }
 
 .logo {
@@ -13,7 +29,17 @@
     color: var(--color-text);
     font-family: var(--font-display);
     font-size: clamp(0.75rem, 1.5vw, 1rem);
+    letter-spacing: 0.06em;
     text-decoration: none;
+    transition:
+        color var(--duration-ui) var(--ease-ui),
+        text-shadow var(--duration-ui) var(--ease-ui);
+}
+
+.logo:hover,
+.logo:focus-visible {
+    color: var(--color-hud);
+    text-shadow: 0 0 0.75rem var(--color-hud-glow);
 }
 
 nav {
@@ -33,12 +59,17 @@ nav a {
     border-bottom: 1px solid transparent;
     color: var(--color-text-muted);
     text-decoration: none;
+    transition:
+        color var(--duration-ui) var(--ease-ui),
+        border-color var(--duration-ui) var(--ease-ui),
+        text-shadow var(--duration-ui) var(--ease-ui);
 }
 
 nav a:hover,
 nav a:focus-visible,
 nav a.active {
     color: var(--color-hud);
+    text-shadow: 0 0 0.65rem var(--color-hud-glow);
 }
 
 nav a.active {

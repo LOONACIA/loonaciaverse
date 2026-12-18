@@ -2,10 +2,13 @@
     min-height: 100dvh;
     background-color: var(--color-bg);
     background-image:
+        radial-gradient(ellipse 80% 42% at 50% 0%, rgba(95, 212, 255, 0.06), transparent 72%),
+        radial-gradient(ellipse 55% 40% at 88% 12%, rgba(139, 110, 255, 0.05), transparent 70%),
         radial-gradient(circle at 24px 38px, rgba(230, 238, 247, 0.28) 1px, transparent 1.5px),
         radial-gradient(circle at 107px 151px, rgba(95, 212, 255, 0.2) 1px, transparent 1.5px),
         radial-gradient(circle at 193px 83px, rgba(230, 238, 247, 0.16) 0.75px, transparent 1.25px);
-    background-size: 307px 293px, 433px 397px, 563px 487px;
+    background-repeat: no-repeat, no-repeat, repeat, repeat, repeat;
+    background-size: 100% 48rem, 100% 48rem, 307px 293px, 433px 397px, 563px 487px;
 }
 
 main {
