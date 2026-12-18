@@ -10,7 +10,7 @@ links:
 thumbnail: thumbnail.png
 featured: false
 order: 2
-draft: true
+draft: false
 ---
 ## 개요
 
