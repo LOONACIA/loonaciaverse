@@ -1,9 +1,9 @@
 ---
-title: "voxt: AI가 말아주는 받아쓰기 앱"
-slug: building-voxt
+title: "Carrij: AI가 말아주는 받아쓰기 앱"
+slug: building-carrij
 date: 2026-12-18
-summary: 음성 인식 앱의 무료 한도에 자주 막혀서, 음성 인식 모델을 로컬에서 돌리는 받아쓰기 앱 voxt를 만들었다.
-tags: [ai, csharp, voxt]
+summary: 음성 인식 앱의 무료 한도에 자주 막혀서, 음성 인식 모델을 로컬에서 돌리는 받아쓰기 앱 Carrij를 만들었다.
+tags: [ai, csharp, carrij]
 draft: false
 ---
 
@@ -33,11 +33,11 @@ AI에게 일을 시키려면 프롬프트를 작성해야 한다. 머릿속에�
 
 만들고 싶으면 바로 만들어 볼 수 있는 게 에이전트 시대의 장점이다. 클로드 코드에게 요청했더니 1시간도 안 돼 프로토타입이 나왔다.
 
-![voxt 설정 화면](settings.png)
+![Carrij 설정 화면](settings.png)
 
-## voxt
+## Carrij
 
-어차피 핵심인 음성 인식은 모델 성능이 워낙 좋아서 따로 뭘 더할 것도 없었고, 앱으로서의 기능만 조금 다듬어서 [voxt](https://github.com/LOONACIA/voxt)라는 이름으로 공개했다. 단축키를 누른 채 말하고 떼면, 받아쓴 텍스트를 입력하던 창에 붙여 넣는다. PC에서 쓸 수도 있고, 같은 네트워크의 다른 Windows PC나 Mac에 서버를 올려 여러 PC가 함께 쓸 수도 있다.
+어차피 핵심인 음성 인식은 모델 성능이 워낙 좋아서 따로 뭘 더할 것도 없었고, 앱으로서의 기능만 조금 다듬어서 [Carrij](https://github.com/LOONACIA/Carrij)라는 이름으로 공개했다. 단축키를 누른 채 말하고 떼면, 받아쓴 텍스트를 입력하던 창에 붙여 넣는다. PC에서 쓸 수도 있고, 같은 네트워크의 다른 Windows PC나 Mac에 서버를 올려 여러 PC가 함께 쓸 수도 있다.
 
 ## 앞으로
 
