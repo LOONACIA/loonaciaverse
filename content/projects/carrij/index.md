@@ -1,12 +1,12 @@
 ---
-title: voxt
-slug: voxt
+title: Carrij
+slug: carrij
 summary: 단축키를 누른 채 말하면 받아쓴 텍스트를 입력 중이던 창에 붙여 넣는, 로컬 음성 인식 받아쓰기 앱
 period: 2026 - 현재
 role: 기획 및 개발
 stack: [csharp, dotnet, avalonia, onnxruntime]
 links:
-  github: https://github.com/LOONACIA/voxt
+  github: https://github.com/LOONACIA/Carrij
 thumbnail: thumbnail.png
 featured: false
 order: 2
